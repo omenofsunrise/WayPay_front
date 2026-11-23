@@ -149,7 +149,7 @@ const CandidatesPanel = ({ onChanged }: Props) => {
     );
 
   return (
-    <Column>
+    <CandidatesColumn>
       <Toolbar>
         <ToolbarGroup>
           <FilterBox>
@@ -192,7 +192,7 @@ const CandidatesPanel = ({ onChanged }: Props) => {
         const [confText, confTone] = CONFIDENCE_BADGE[c.confidence];
         const busy = busyId === c.id;
         return (
-          <Card key={c.id}>
+          <CandidateCard key={c.id}>
             <CardHeader>
               <div>
                 <Title>{c.fullName}</Title>
@@ -249,7 +249,7 @@ const CandidatesPanel = ({ onChanged }: Props) => {
                 <Muted>Запись ЧС+ № {c.blacklistId}</Muted>
               )}
             </Actions>
-          </Card>
+          </CandidateCard>
         );
       })}
 
@@ -275,7 +275,7 @@ const CandidatesPanel = ({ onChanged }: Props) => {
           }}
         />
       )}
-    </Column>
+    </CandidatesColumn>
   );
 };
 
@@ -376,6 +376,20 @@ const FilterBox = styled.div`
 
 const SearchBox = styled.div`
   width: min(320px, 100%);
+`;
+
+const CandidatesColumn = styled(Column)`
+  padding-bottom: 28px;
+`;
+
+const CandidateCard = styled(Card)`
+  padding-bottom: 20px;
+`;
+
+const PaginationBottomSpace = styled.div`
+  display: flex;
+  width: 100%;
+  padding-bottom: 12px;
 `;
 
 const Details = styled.div`
