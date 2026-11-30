@@ -370,6 +370,17 @@ const InvestorReportV2Page = () => {
         </ReportCard>
         <ReportCard>
           <IconContainer>
+            <Icon src={commonIncomeSvg} alt="" />
+          </IconContainer>
+          <ReportValue>
+            {formatMoney(
+              (report.investment + (report.balance ?? 0)).toString()
+            )}
+          </ReportValue>
+          <ReportLabel>Общая сумма с прибылью</ReportLabel>
+        </ReportCard>
+        <ReportCard>
+          <IconContainer>
             <Icon src={paymentIncomeSvg} alt="" />
           </IconContainer>
           <ReportValue>{formatMoney(report.paymentIncome.toString())}</ReportValue>
