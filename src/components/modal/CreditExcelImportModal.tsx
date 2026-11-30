@@ -10,6 +10,7 @@ import {
 import apiClient from "../../api/client";
 import { extractErrorMessage } from "../../api/utils/errorMessage";
 import DarkCyanButton from "../ui/Buttons/DarkCyanButton";
+import CustomSelect from "../ui/fields/CustomSelect";
 import BaseModal from "./BASE/modalCRUBase";
 
 type SourceKind = "contracts" | "schedule";
@@ -303,11 +304,16 @@ export default function CreditExcelImportModal({
           </SectionHeading>
           <Options>
           <label>Формат данных
-            <select value={blockMode ? "blocks" : "tables"} disabled={busy || finished}
-              onChange={event => changeMode(event.target.value === "blocks")}>
-              <option value="tables">Отдельные таблицы договоров и взносов</option>
-              <option value="blocks">Договоры блоками строк</option>
-            </select>
+            <CustomSelect<"tables" | "blocks">
+              value={blockMode ? "blocks" : "tables"}
+              disabled={busy || finished}
+              dropdownInPortal
+              onChange={event => changeMode(event.target.value === "blocks")}
+              options={[
+                { value: "tables", label: "Отдельные таблицы договоров и взносов" },
+                { value: "blocks", label: "Договоры блоками строк" },
+              ]}
+            />
           </label>
           {sources.contracts?.preview.sheets.includes(groupedRegister) &&
             <DarkCyanButton type="button" disabled={busy || finished} onClick={useGroupedRegister}>
@@ -349,10 +355,13 @@ export default function CreditExcelImportModal({
               <legend>{sourceTitles[kind]}</legend>
               {(!blockMode || kind === "contracts") && <Options>
                 <label>Лист
-                  <select value={source.sheetName} onChange={event =>
-                    changeSource(kind, { ...source, sheetName: event.target.value, headerRow: "" })}>
-                    {source.preview.sheets.map(sheet => <option key={sheet}>{sheet}</option>)}
-                  </select>
+                  <CustomSelect
+                    value={source.sheetName}
+                    dropdownInPortal
+                    onChange={event =>
+                      changeSource(kind, { ...source, sheetName: event.target.value, headerRow: "" })}
+                    options={source.preview.sheets.map(sheet => ({ value: sheet, label: sheet }))}
+                  />
                 </label>
                 <label>Строка заголовков (0 — без заголовков)
                   <input type="number" min={0} max={1048576} value={source.headerRow}
@@ -377,31 +386,43 @@ export default function CreditExcelImportModal({
                   </Preview>}
                   <Options>
                     {kind === "contracts" && <label>Поиск существующего клиента
-                      <select value={clientField} onChange={event => {
-                        setClientField(event.target.value === "clientPhone" ? "clientPhone" : "clientId");
+                      <CustomSelect<"clientId" | "clientPhone">
+                        value={clientField}
+                        dropdownInPortal
+                        onChange={event => {
+                        setClientField(event.target.value);
                         const columns = { ...source.columns };
                         delete columns.clientId;
                         delete columns.clientPhone;
                         changeSource(kind, { ...source, columns });
-                      }}>
-                        <option value="clientId">По ID WayPay</option>
-                        <option value="clientPhone">По телефону</option>
-                      </select>
+                      }}
+                        options={[
+                          { value: "clientId", label: "По ID WayPay" },
+                          { value: "clientPhone", label: "По телефону" },
+                        ]}
+                      />
                     </label>}
                     {sourceFields(kind).map(field => (
                       <label key={field.key}>
                         {field.label}{field.required ? " *" : ""}
-                        <select value={source.columns[field.key] ?? ""} onChange={event => {
+                        <CustomSelect<number>
+                          value={source.columns[field.key] ?? 0}
+                          placeholder={field.required ? "Выберите колонку" : "Пропустить"}
+                          dropdownInPortal
+                          onChange={event => {
                           const columns = { ...source.columns };
                           if (event.target.value) columns[field.key] = Number(event.target.value);
                           else delete columns[field.key];
                           changeSource(kind, { ...source, columns });
-                        }}>
-                          <option value="">{field.required ? "Выберите колонку" : "Пропустить"}</option>
-                          {visibleColumns.map(({ column }) => <option key={column.index} value={column.index}>
-                            {column.letter}{column.header && ` · ${column.header}`}
-                          </option>)}
-                        </select>
+                        }}
+                          options={[
+                            { value: 0, label: field.required ? "Выберите колонку" : "Пропустить" },
+                            ...visibleColumns.map(({ column }) => ({
+                              value: column.index,
+                              label: `${column.letter}${column.header ? ` · ${column.header}` : ""}`,
+                            })),
+                          ]}
+                        />
                       </label>
                     ))}
                   </Options>
@@ -445,7 +466,7 @@ const Content = styled.div`
 
   p { margin: 0; }
   label { display: grid; gap: 6px; min-width: 0; font-size: 13px; color: #475569; }
-  select, input:not([type="checkbox"]):not([type="file"]) {
+  input:not([type="checkbox"]):not([type="file"]) {
     width: 100%;
     min-height: 40px;
     box-sizing: border-box;
@@ -458,7 +479,7 @@ const Content = styled.div`
     outline: none;
     transition: border-color .2s ease, box-shadow .2s ease;
   }
-  select:focus, input:not([type="checkbox"]):not([type="file"]):focus {
+  input:not([type="checkbox"]):not([type="file"]):focus {
     border-color: #078b96;
     box-shadow: 0 0 0 3px rgba(7, 139, 150, .12);
   }
