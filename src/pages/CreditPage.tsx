@@ -33,6 +33,7 @@ import creditService from "../api/services/creditService";
 import { formatDate } from "../utils/dateFormatter";
 import NewPaymentModal from "../components/modal/NewPaymentModal";
 import ViewCreditModal from "../components/modal/ViewCreditModal";
+import CreditExcelImportModal from "../components/modal/CreditExcelImportModal";
 import { formatMoney } from "../utils/formatPrice";
 import usePayment from "../api/hooks/usePayment";
 import CustomCalendar from "../components/ui/fields/CustomCalendar";
@@ -269,6 +270,7 @@ const CreditPage = () => {
   const uiSettings = useUiSettings();
   const isListMode = uiSettings.creditsDisplayMode === "list";
   const { setRightAction } = useTopMenuActions();
+  const [isExcelImportOpen, setIsExcelImportOpen] = useState(false);
   const [accumulatedItems, setAccumulatedItems] = useState<Credit[]>([]);
   const accumulatedItemsRef = useRef<Credit[]>([]);
   const [hasMore, setHasMore] = useState(true);
@@ -2250,6 +2252,10 @@ const CreditPage = () => {
 
   return (
     <FilterAwarePageLayout ref={containerRef} $filterOpen={isFilterModalOpen}>
+      {isExcelImportOpen && <CreditExcelImportModal
+        onClose={() => setIsExcelImportOpen(false)}
+        onImported={() => { void loadCredits(); }}
+      />}
       <FilterBackdrop
         $visible={isFilterModalOpen}
         onClick={() => setIsFilterModalOpen(false)}
@@ -2479,6 +2485,15 @@ const CreditPage = () => {
             >
               Сбросить фильтры
             </DarkCyanButton>
+
+            {authInfo && !authInfo.employee.permissions.includes("FORBID_CREATING_CREDITS") && (
+              <DarkCyanButton type="button" onClick={() => {
+                setIsFilterModalOpen(false);
+                setIsExcelImportOpen(true);
+              }}>
+                Импорт из Excel
+              </DarkCyanButton>
+            )}
 
             <ExportButton
               onClick={handleExport}
