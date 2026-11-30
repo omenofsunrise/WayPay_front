@@ -69,6 +69,21 @@ function sourceFromPreview(preview: SheetPreview): Source {
   return { preview, sheetName: preview.sheetName, headerRow: String(preview.headerRow), columns: {} };
 }
 
+function visiblePreviewColumns(preview: SheetPreview) {
+  const visible = preview.columns
+    .map((column, sourceIndex) => ({ column, sourceIndex }))
+    .filter(({ column, sourceIndex }) =>
+      column.header.trim() !== "" ||
+      preview.rows.some(row => (row.values[sourceIndex] ?? "").trim() !== ""),
+    );
+
+  // Для полностью пустого листа сохраняем исходные колонки: пользователь всё
+  // равно должен иметь возможность выбрать сопоставление вручную.
+  return visible.length > 0
+    ? visible
+    : preview.columns.map((column, sourceIndex) => ({ column, sourceIndex }));
+}
+
 async function sendWorkbook<T>(action: string, file: File, fields: Record<string, string> = {}) {
   const form = new FormData();
   form.append("file", file);
@@ -325,6 +340,7 @@ export default function CreditExcelImportModal({
         {kinds.map(kind => {
           const source = sourceFor(kind);
           if (!source) return null;
+          const visibleColumns = visiblePreviewColumns(source.preview);
           const previewMatches = source.sheetName === source.preview.sheetName &&
             source.headerRow === String(source.preview.headerRow);
 
@@ -349,12 +365,12 @@ export default function CreditExcelImportModal({
                 <>
                   {(!blockMode || kind === "contracts") && <Preview>
                     <table>
-                      <thead><tr><th>Строка</th>{source.preview.columns.map(column =>
+                      <thead><tr><th>Строка</th>{visibleColumns.map(({ column }) =>
                         <th key={column.index}>{column.letter}{column.header && ` · ${column.header}`}</th>
                       )}</tr></thead>
                       <tbody>{source.preview.rows.map(row =>
-                        <tr key={row.rowNumber}><th>{row.rowNumber}</th>{row.values.map((value, index) =>
-                          <td key={source.preview.columns[index].index}>{value}</td>
+                        <tr key={row.rowNumber}><th>{row.rowNumber}</th>{visibleColumns.map(({ column, sourceIndex }) =>
+                          <td key={column.index}>{row.values[sourceIndex] ?? ""}</td>
                         )}</tr>
                       )}</tbody>
                     </table>
@@ -382,7 +398,7 @@ export default function CreditExcelImportModal({
                           changeSource(kind, { ...source, columns });
                         }}>
                           <option value="">{field.required ? "Выберите колонку" : "Пропустить"}</option>
-                          {source.preview.columns.map(column => <option key={column.index} value={column.index}>
+                          {visibleColumns.map(({ column }) => <option key={column.index} value={column.index}>
                             {column.letter}{column.header && ` · ${column.header}`}
                           </option>)}
                         </select>
