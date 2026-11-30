@@ -5,9 +5,10 @@ import TitleField from "../ui/Layouts/TitleLayout";
 import ExportButton from "../ui/Buttons/ExportButton";
 import { InputContainer } from "../Containers/InputComponents";
 import CustomInput from "../ui/fields/CustomInput";
-import CustomCalendar from "../ui/fields/CustomCalendar";
 import { jsPDF } from "jspdf";
 import html2canvas from "html2canvas";
+import { Document, HeadingLevel, Packer, Paragraph, TextRun } from "docx";
+import { saveAs } from "file-saver";
 import {
   loadCalculatorSettings,
   saveCalculatorSettings,
@@ -35,27 +36,6 @@ const getNextMonthDate = () => {
   const date = new Date();
   date.setMonth(date.getMonth() + 1);
   return date;
-};
-
-interface CustomCalendarWrapperProps {
-  selectedDate: Date;
-  onChange: (date: Date) => void;
-}
-
-const CustomCalendarWrapper: React.FC<CustomCalendarWrapperProps> = ({
-  selectedDate,
-  onChange,
-}) => {
-  const [dateString, setDateString] = useState(
-    selectedDate.toISOString().split("T")[0]
-  );
-
-  const handleDateChange = (newDateString: string) => {
-    setDateString(newDateString);
-    onChange(new Date(newDateString));
-  };
-
-  return <CustomCalendar value={dateString} onChange={handleDateChange} />;
 };
 
 interface CalculatorModalProps {
@@ -88,6 +68,8 @@ const CalculatorModal = ({ onClose }: CalculatorModalProps) => {
 
   const [displayAmount, setDisplayAmount] = useState("");
   const [displayInitial, setDisplayInitial] = useState("");
+  const [displayInitialPercent, setDisplayInitialPercent] = useState("");
+  const [exportFormat, setExportFormat] = useState<"pdf" | "word">("pdf");
 
   const [templates, setTemplates] = useState<CalculatorTemplate[]>(() =>
     loadCalculatorTemplates()
@@ -114,6 +96,13 @@ const CalculatorModal = ({ onClose }: CalculatorModalProps) => {
     }));
     setDisplayAmount(template.amount ? formatMoney(template.amount) : "");
     setDisplayInitial(template.initial ? formatMoney(template.initial) : "");
+    const amount = Number(template.amount) || 0;
+    const initial = Number(template.initial) || 0;
+    setDisplayInitialPercent(
+      amount > 0 && initial > 0
+        ? ((initial / amount) * 100).toFixed(2).replace(/\.?0+$/, "")
+        : ""
+    );
   };
 
   const handleStartSavingTemplate = () => {
@@ -313,9 +302,7 @@ const CalculatorModal = ({ onClose }: CalculatorModalProps) => {
             <p style="margin: 5px 0; color: #374151;"><strong>Количество месяцев:</strong> ${
               formData.months || "0"
             }</p>
-            <p style="margin: 5px 0; color: #374151;"><strong>Начало выплат:</strong> ${formData.startDate.toLocaleDateString(
-              "ru-RU"
-            )}</p>
+            <p style="margin: 5px 0; color: #374151;"><strong>Первоначальный взнос:</strong> ${displayInitial || "0"} ₽ (${displayInitialPercent || "0"}%)</p>
           </div>
         </div>
       </div>
@@ -463,12 +450,72 @@ const CalculatorModal = ({ onClose }: CalculatorModalProps) => {
     }
   };
 
+  const handleExportToWord = async () => {
+    try {
+      const line = (label: string, value: string) =>
+        new Paragraph({
+          children: [
+            new TextRun({ text: `${label}: `, bold: true }),
+            new TextRun(value),
+          ],
+        });
+      const document = new Document({
+        sections: [
+          {
+            children: [
+              new Paragraph({
+                text: "Расчёт рассрочки",
+                heading: HeadingLevel.TITLE,
+              }),
+              line("Дата формирования", new Date().toLocaleDateString("ru-RU")),
+              line("Режим расчёта", getCalculationModeLabel(selectedMode)),
+              new Paragraph({ text: "Входные данные", heading: HeadingLevel.HEADING_1 }),
+              line("Сумма рассрочки", `${displayAmount || "0"} ₽`),
+              line("Количество месяцев", formData.months || "0"),
+              line(
+                selectedMode === "month-percent" ? "Процент за 1 месяц" : "Надбавка",
+                `${formData.percent || "0"}%`
+              ),
+              line(
+                "Первоначальный взнос",
+                `${displayInitial || "0"} ₽ (${displayInitialPercent || "0"}%)`
+              ),
+              new Paragraph({ text: "Результаты расчёта", heading: HeadingLevel.HEADING_1 }),
+              line("Общая стоимость", `${results.totalAmount} ₽`),
+              line("Сумма долга", `${results.totalDebt} ₽`),
+              line("Ежемесячный платёж", `${results.monthlyPayment} ₽`),
+              line("Переплата", `${results.overpayment} ₽`),
+              line("Последний месяц оплаты", results.lastPaymentMonth),
+            ],
+          },
+        ],
+      });
+      const blob = await Packer.toBlob(document);
+      saveAs(
+        blob,
+        `Расчет_рассрочки_${new Date().toLocaleDateString("ru-RU")}.docx`
+      );
+    } catch (error) {
+      console.error("Ошибка при создании Word:", error);
+      alert("Произошла ошибка при экспорте в Word");
+    }
+  };
+
+  const handleExport = () =>
+    exportFormat === "word" ? handleExportToWord() : handleExportToPDF();
+
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
 
     if (name === "amount") {
       const numericValue = parseMoney(value);
       setDisplayAmount(formatMoney(numericValue.toString()));
+      const initial = Number(formData.initial) || 0;
+      setDisplayInitialPercent(
+        numericValue > 0 && initial > 0
+          ? ((initial / numericValue) * 100).toFixed(2).replace(/\.?0+$/, "")
+          : ""
+      );
       setFormData((prev) => ({
         ...prev,
         [name]: numericValue.toString(),
@@ -476,10 +523,26 @@ const CalculatorModal = ({ onClose }: CalculatorModalProps) => {
     } else if (name === "initial") {
       const numericValue = parseMoney(value);
       setDisplayInitial(formatMoney(numericValue.toString()));
+      const amount = Number(formData.amount) || 0;
+      setDisplayInitialPercent(
+        amount > 0 && numericValue > 0
+          ? ((numericValue / amount) * 100).toFixed(2).replace(/\.?0+$/, "")
+          : ""
+      );
       setFormData((prev) => ({
         ...prev,
         [name]: numericValue.toString(),
       }));
+    } else if (name === "initialPercent") {
+      const decimalValue = value.replace(/[^0-9.,]/g, "").replace(",", ".");
+      if (decimalValue.split(".")[1]?.length > 2) return;
+      const percentValue = Math.min(Number(decimalValue) || 0, 100);
+      const normalized = decimalValue === "" ? "" : String(percentValue);
+      const amount = Number(formData.amount) || 0;
+      const initial = amount * percentValue / 100;
+      setDisplayInitialPercent(normalized);
+      setDisplayInitial(initial > 0 ? formatMoney(initial.toFixed(0)) : "");
+      setFormData((prev) => ({ ...prev, initial: initial.toString() }));
     } else if (name === "percent") {
       const decimalValue = value.replace(/[^0-9.,]/g, "").replace(",", ".");
       const parts = decimalValue.split(".");
@@ -657,7 +720,17 @@ const CalculatorModal = ({ onClose }: CalculatorModalProps) => {
             </TemplatesChips>
           </TemplatesBar>
           <div style={{ marginLeft: "auto", display: "flex", gap: "8px" }}>
-            <ExportButton onClick={handleExportToPDF} />
+            <ExportFormatSelect
+              aria-label="Формат документа"
+              value={exportFormat}
+              onChange={(event) =>
+                setExportFormat(event.target.value as "pdf" | "word")
+              }
+            >
+              <option value="pdf">PDF</option>
+              <option value="word">Word</option>
+            </ExportFormatSelect>
+            <ExportButton onClick={handleExport} />
           </div>
         </TitleField>
         <ModalContent>
@@ -704,7 +777,17 @@ const CalculatorModal = ({ onClose }: CalculatorModalProps) => {
 
               <InputRow>
                 <InputGroup>
-                  <Label>Первоначальный взнос, ₽</Label>
+                  <Label>Первоначальный взнос, %</Label>
+                  <InputContainer>
+                    <CustomInput
+                      name="initialPercent"
+                      value={displayInitialPercent}
+                      onChange={handleInputChange}
+                    />
+                  </InputContainer>
+                </InputGroup>
+                <InputGroup>
+                  <Label>Сумма первого взноса, ₽</Label>
                   <InputContainer>
                     <CustomInput
                       name="initial"
@@ -714,6 +797,9 @@ const CalculatorModal = ({ onClose }: CalculatorModalProps) => {
                     />
                   </InputContainer>
                 </InputGroup>
+              </InputRow>
+
+              <InputRow>
                 <InputGroup>
                   <Label>
                     {selectedMode === "month-percent"
@@ -725,23 +811,6 @@ const CalculatorModal = ({ onClose }: CalculatorModalProps) => {
                       name="percent"
                       value={formData.percent}
                       onChange={handleInputChange}
-                    />
-                  </InputContainer>
-                </InputGroup>
-              </InputRow>
-
-              <InputRow>
-                <InputGroup>
-                  <Label>Начало выплат</Label>
-                  <InputContainer>
-                    <CustomCalendarWrapper
-                      selectedDate={formData.startDate}
-                      onChange={(date) =>
-                        setFormData((prev) => ({
-                          ...prev,
-                          startDate: date,
-                        }))
-                      }
                     />
                   </InputContainer>
                 </InputGroup>
@@ -1122,6 +1191,17 @@ const Label = styled.label`
   color: #333;
   font-weight: 500;
   text-align: left;
+`;
+
+const ExportFormatSelect = styled.select`
+  height: 40px;
+  padding: 0 30px 0 12px;
+  border: 1px solid #d9dee5;
+  border-radius: 8px;
+  background: #fff;
+  color: #50555c;
+  font: inherit;
+  cursor: pointer;
 `;
 
 const ResultTitle = styled.h3`
