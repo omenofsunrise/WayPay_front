@@ -1,6 +1,12 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { isAxiosError } from "axios";
 import styled from "styled-components";
+import {
+  AlertCircle,
+  CheckCircle2,
+  FileSpreadsheet,
+  UploadCloud,
+} from "lucide-react";
 import apiClient from "../../api/client";
 import { extractErrorMessage } from "../../api/utils/errorMessage";
 import DarkCyanButton from "../ui/Buttons/DarkCyanButton";
@@ -79,6 +85,7 @@ export default function CreditExcelImportModal({
   onClose: () => void;
   onImported: () => void;
 }) {
+  const fileInputId = useId();
   const [file, setFile] = useState<File>();
   const [sources, setSources] = useState<Partial<Record<SourceKind, Source>>>({});
   const [clientField, setClientField] = useState<"clientId" | "clientPhone">("clientId");
@@ -240,10 +247,12 @@ export default function CreditExcelImportModal({
   return (
     <BaseModal
       title="Импорт договоров из Excel"
+      subtitle="Загрузите книгу и сопоставьте колонки перед импортом"
       onClose={close}
       onCancel={close}
       onSave={event => { event.preventDefault(); submit("confirm"); }}
-      width="920px"
+      width="960px"
+      maxHeight="calc(100vh - 32px)"
       saveButtonText="Импортировать договоры"
       cancelButtonText="Закрыть"
       hideSaveButton={finished}
@@ -252,13 +261,33 @@ export default function CreditExcelImportModal({
       isSaveDisabled={!canConfirm}
     >
       <Content>
-        <p>Выберите книгу .xlsx или .xlsm с реестром договоров и графиком оставшихся платежей. Укажите одинаковый номер договора в реестре и графике.</p>
-        <label>
-          Книга Excel
-          <input type="file" accept=".xlsx,.xlsm" disabled={busy} onChange={event => selectFile(event.target.files?.[0])} />
-        </label>
-        {file && <Options>
-          <label>Структура книги
+        <HelperText>
+          В реестре договоров и графике платежей должен использоваться одинаковый номер договора.
+        </HelperText>
+
+        <FileInput
+          id={fileInputId}
+          type="file"
+          accept=".xlsx,.xlsm"
+          disabled={busy}
+          onChange={event => selectFile(event.target.files?.[0])}
+        />
+        <UploadArea htmlFor={fileInputId} $disabled={busy}>
+          <UploadIcon><UploadCloud size={22} /></UploadIcon>
+          <UploadCopy>
+            <strong>{file ? file.name : "Выберите книгу Excel"}</strong>
+            <span>{file ? "Нажмите, чтобы выбрать другой файл" : "Форматы .xlsx и .xlsm"}</span>
+          </UploadCopy>
+          {file && <FileBadge><FileSpreadsheet size={16} /> Файл выбран</FileBadge>}
+        </UploadArea>
+
+        {file && <SectionCard>
+          <SectionHeading>
+            <span>Структура книги</span>
+            <small>Выберите способ расположения договоров и платежей</small>
+          </SectionHeading>
+          <Options>
+          <label>Формат данных
             <select value={blockMode ? "blocks" : "tables"} disabled={busy || finished}
               onChange={event => changeMode(event.target.value === "blocks")}>
               <option value="tables">Отдельные таблицы договоров и взносов</option>
@@ -269,22 +298,30 @@ export default function CreditExcelImportModal({
             <DarkCyanButton type="button" disabled={busy || finished} onClick={useGroupedRegister}>
               Использовать шаблон «Все оформления»
             </DarkCyanButton>}
-        </Options>}
-        {blockMode && <>
-          <p>Выберите колонку с вертикально объединёнными номерами договоров. График читается из строк под первой строкой каждого блока.</p>
-          <label>
-            <span><input type="checkbox" checked={firstPaymentInNextRow} disabled={busy || finished} onChange={event => {
+          </Options>
+        </SectionCard>}
+        {blockMode && <SectionCard>
+          <SectionHeading>
+            <span>Настройка блоков</span>
+            <small>График будет прочитан из строк под первой строкой каждого договора</small>
+          </SectionHeading>
+          <ToggleList>
+          <ToggleRow>
+            <input type="checkbox" checked={firstPaymentInNextRow} disabled={busy || finished} onChange={event => {
               setFirstPaymentInNextRow(event.target.checked);
               setResult(undefined);
-            }} /> Первый взнос находится в следующей строке после данных договора</span>
-          </label>
-          <label>
-            <span><input type="checkbox" checked={importValidOnly} disabled={busy || finished} onChange={event => {
+            }} />
+            <span><strong>Первый взнос в следующей строке</strong><small>Использовать строку после основных данных договора</small></span>
+          </ToggleRow>
+          <ToggleRow>
+            <input type="checkbox" checked={importValidOnly} disabled={busy || finished} onChange={event => {
               setImportValidOnly(event.target.checked);
               setResult(undefined);
-            }} /> Импортировать только блоки без ошибок</span>
-          </label>
-        </>}
+            }} />
+            <span><strong>Импортировать только корректные блоки</strong><small>Строки с ошибками будут пропущены</small></span>
+          </ToggleRow>
+          </ToggleList>
+        </SectionCard>}
         {kinds.map(kind => {
           const source = sourceFor(kind);
           if (!source) return null;
@@ -292,7 +329,7 @@ export default function CreditExcelImportModal({
             source.headerRow === String(source.preview.headerRow);
 
           return (
-            <fieldset key={kind} disabled={busy || finished}>
+            <SourceFieldset key={kind} disabled={busy || finished}>
               <legend>{sourceTitles[kind]}</legend>
               {(!blockMode || kind === "contracts") && <Options>
                 <label>Лист
@@ -354,15 +391,17 @@ export default function CreditExcelImportModal({
                   </Options>
                 </>
               )}
-            </fieldset>
+            </SourceFieldset>
           );
         })}
-        {!finished && <DarkCyanButton type="button" disabled={!canValidate || busy} onClick={() => submit("validate")}>
-          Проверить данные
-        </DarkCyanButton>}
-        {error && <p role="alert">{error}</p>}
-        {busy && <p role="status">Обрабатываем книгу…</p>}
-        {result && <section aria-live="polite">
+        {!finished && <ValidateButton type="button" disabled={!canValidate || busy} onClick={() => submit("validate")}>
+          <CheckCircle2 size={17} /> Проверить данные
+        </ValidateButton>}
+        {error && <StatusBox $tone="error" role="alert"><AlertCircle size={18} /><div>{error}</div></StatusBox>}
+        {busy && <StatusBox $tone="info" role="status"><UploadCloud size={18} /><div>Обрабатываем книгу…</div></StatusBox>}
+        {result && <ResultBox aria-live="polite" $success={finished}>
+          {finished ? <CheckCircle2 size={20} /> : <FileSpreadsheet size={20} />}
+          <ResultContent>
           {finished
             ? <p>Импортировано договоров: {result.imported}.</p>
             : <p>К импорту: {result.contracts} договоров, {result.installments} взносов, остаток {money.format(result.outstanding)}.</p>}
@@ -376,7 +415,8 @@ export default function CreditExcelImportModal({
               <li key={index}>{issue.sheet}, строка {issue.row}. {issue.message}</li>
             )}</Issues>
           </>}
-        </section>}
+          </ResultContent>
+        </ResultBox>}
       </Content>
     </BaseModal>
   );
@@ -384,22 +424,199 @@ export default function CreditExcelImportModal({
 
 const Content = styled.div`
   display: grid;
-  gap: 14px;
-  p { margin: 0 0 8px; }
-  fieldset { border: 1px solid #dce5eb; border-radius: 8px; min-width: 0; padding: 12px; }
-  label { display: grid; gap: 4px; min-width: 0; }
-  select, input:not([type="checkbox"]) { width: 100%; min-height: 34px; border: 1px solid #c7d4dc; border-radius: 5px; padding: 4px 8px; }
+  gap: 16px;
+  color: #1f2937;
+
+  p { margin: 0; }
+  label { display: grid; gap: 6px; min-width: 0; font-size: 13px; color: #475569; }
+  select, input:not([type="checkbox"]):not([type="file"]) {
+    width: 100%;
+    min-height: 40px;
+    box-sizing: border-box;
+    border: 1px solid #d5dee5;
+    border-radius: 8px;
+    padding: 8px 10px;
+    background: #fff;
+    color: #1f2937;
+    font: inherit;
+    outline: none;
+    transition: border-color .2s ease, box-shadow .2s ease;
+  }
+  select:focus, input:not([type="checkbox"]):not([type="file"]):focus {
+    border-color: #078b96;
+    box-shadow: 0 0 0 3px rgba(7, 139, 150, .12);
+  }
+`;
+
+const HelperText = styled.p`
+  color: #667085;
+  font-size: 14px;
+  line-height: 1.5;
+`;
+
+const FileInput = styled.input`
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+`;
+
+const UploadArea = styled.label<{ $disabled: boolean }>`
+  display: flex !important;
+  grid-template-columns: unset !important;
+  align-items: center;
+  gap: 12px !important;
+  min-height: 72px;
+  padding: 14px 16px;
+  box-sizing: border-box;
+  border: 1px dashed #91aab2;
+  border-radius: 10px;
+  background: #f7fbfb;
+  cursor: ${({ $disabled }) => $disabled ? "not-allowed" : "pointer"};
+  opacity: ${({ $disabled }) => $disabled ? .65 : 1};
+  transition: border-color .2s ease, background .2s ease;
+
+  &:hover { border-color: #078b96; background: #f0f9f9; }
+`;
+
+const UploadIcon = styled.span`
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  color: #078b96;
+  background: #e6f5f5;
+`;
+
+const UploadCopy = styled.span`
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+  strong { color: #1f2937; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  span { color: #7b8794; font-size: 12px; }
+`;
+
+const FileBadge = styled.span`
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  padding: 6px 9px;
+  border-radius: 999px;
+  color: #087c86;
+  background: #e5f5f5;
+  font-size: 12px;
+  font-weight: 600;
+
+  @media (max-width: 560px) { display: none; }
+`;
+
+const SectionCard = styled.section`
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid #e1e8ed;
+  border-radius: 10px;
+  background: #fbfcfd;
+`;
+
+const SectionHeading = styled.div`
+  display: grid;
+  gap: 2px;
+  span { font-size: 14px; font-weight: 600; color: #1f2937; }
+  small { font-size: 12px; color: #83909d; }
+`;
+
+const ToggleList = styled.div`
+  display: grid;
+  gap: 8px;
+`;
+
+const ToggleRow = styled.label`
+  display: flex !important;
+  align-items: flex-start;
+  grid-template-columns: unset !important;
+  gap: 10px !important;
+  padding: 10px 12px;
+  border: 1px solid #e3eaee;
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+  input { margin-top: 3px; accent-color: #078b96; }
+  span { display: grid; gap: 2px; }
+  strong { color: #344054; font-size: 13px; font-weight: 600; }
+  small { color: #83909d; font-size: 12px; }
+`;
+
+const SourceFieldset = styled.fieldset`
+  min-width: 0;
+  margin: 0;
+  padding: 14px;
+  border: 1px solid #dce5eb;
+  border-radius: 10px;
+  background: #fff;
+  legend { padding: 0 7px; color: #243142; font-size: 14px; font-weight: 600; }
 `;
 const Options = styled.div`
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
   align-items: end;
-  gap: 10px;
+  gap: 12px;
+
+  & > button { min-height: 40px; margin: 0; }
 `;
 const Preview = styled.div`
   overflow: auto;
   max-height: 220px;
   margin: 12px 0;
-  th, td { padding: 4px 8px; border-bottom: 1px solid #e7edf0; text-align: left; white-space: nowrap; }
+  border: 1px solid #e4eaee;
+  border-radius: 8px;
+  th, td { padding: 7px 9px; border-bottom: 1px solid #e7edf0; text-align: left; white-space: nowrap; font-size: 12px; }
+  th { position: sticky; top: 0; background: #f7f9fa; color: #526170; }
 `;
 const Issues = styled.ol`max-height: 240px; overflow: auto; padding-left: 24px;`;
+
+const ValidateButton = styled(DarkCyanButton)`
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  margin: 0;
+`;
+
+const StatusBox = styled.div<{ $tone: "error" | "info" }>`
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid ${({ $tone }) => $tone === "error" ? "#f2c8ce" : "#bfe1e4"};
+  border-radius: 9px;
+  color: ${({ $tone }) => $tone === "error" ? "#b4233b" : "#087c86"};
+  background: ${({ $tone }) => $tone === "error" ? "#fff6f7" : "#f1fafa"};
+  font-size: 13px;
+`;
+
+const ResultBox = styled.section<{ $success: boolean }>`
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid ${({ $success }) => $success ? "#b8e3ce" : "#bfe1e4"};
+  border-radius: 10px;
+  color: ${({ $success }) => $success ? "#157347" : "#087c86"};
+  background: ${({ $success }) => $success ? "#f1fbf6" : "#f1fafa"};
+`;
+
+const ResultContent = styled.div`
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  color: #344054;
+  font-size: 13px;
+`;

@@ -6,7 +6,7 @@ import {
   useRef,
   type ReactNode,
 } from "react";
-import { ListFilter } from "lucide-react";
+import { FileUp, ListFilter } from "lucide-react";
 import { getCollapseFiltersOnClickSetting } from "../components/modal/SettingsModal";
 import CustomInput from "../components/ui/fields/CustomInput";
 import CustomTable, {
@@ -2477,6 +2477,23 @@ const CreditPage = () => {
             </FilterTotalCount>
           )}
 
+          {authInfo &&
+            !authInfo.employee.permissions.includes("FORBID_CREATING_CREDITS") && (
+              <FilterImportAction
+                type="button"
+                onClick={() => {
+                  setIsFilterModalOpen(false);
+                  setIsExcelImportOpen(true);
+                }}
+              >
+                <FileUp size={17} aria-hidden="true" />
+                <span>
+                  <strong>Импорт договоров</strong>
+                  <small>Загрузить реестр из Excel</small>
+                </span>
+              </FilterImportAction>
+            )}
+
           <FilterModalFooter>
             <DarkCyanButton
               type="button"
@@ -2485,15 +2502,6 @@ const CreditPage = () => {
             >
               Сбросить фильтры
             </DarkCyanButton>
-
-            {authInfo && !authInfo.employee.permissions.includes("FORBID_CREATING_CREDITS") && (
-              <DarkCyanButton type="button" onClick={() => {
-                setIsFilterModalOpen(false);
-                setIsExcelImportOpen(true);
-              }}>
-                Импорт из Excel
-              </DarkCyanButton>
-            )}
 
             <ExportButton
               onClick={handleExport}
@@ -3004,6 +3012,39 @@ const FilterModalFooter = styled.div`
     font-size: 13px;
     border-radius: 8px;
   }
+`;
+
+const FilterImportAction = styled.button`
+  width: 100%;
+  min-height: 52px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid #b9dadd;
+  border-radius: 9px;
+  color: #087c86;
+  background: #f1fafa;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color .2s ease, background .2s ease;
+
+  &:hover {
+    border-color: #078b96;
+    background: #e8f6f6;
+  }
+
+  &:focus-visible {
+    outline: 3px solid rgba(7, 139, 150, .16);
+    outline-offset: 1px;
+  }
+
+  & > svg { flex: 0 0 auto; }
+  & > span { display: grid; gap: 2px; }
+  strong { color: #116f77; font-size: 13px; font-weight: 600; }
+  small { color: #71818d; font-size: 11px; }
 `;
 
 // Счётчик «Всего договоров» в футере фильтра. Прижат влево (margin-right: auto),
