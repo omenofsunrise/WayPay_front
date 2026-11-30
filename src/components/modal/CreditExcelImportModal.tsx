@@ -462,6 +462,7 @@ export default function CreditExcelImportModal({
 const Content = styled.div`
   display: grid;
   gap: 16px;
+  padding-bottom: 18px;
   color: #1f2937;
 
   p { margin: 0; }
