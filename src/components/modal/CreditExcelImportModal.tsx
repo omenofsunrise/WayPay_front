@@ -303,7 +303,8 @@ export default function CreditExcelImportModal({
             <small>Выберите способ расположения договоров и платежей</small>
           </SectionHeading>
           <Options>
-          <label>Формат данных
+          <SelectField>
+            <FieldLabel>Формат данных</FieldLabel>
             <CustomSelect<"tables" | "blocks">
               value={blockMode ? "blocks" : "tables"}
               disabled={busy || finished}
@@ -314,7 +315,7 @@ export default function CreditExcelImportModal({
                 { value: "blocks", label: "Договоры блоками строк" },
               ]}
             />
-          </label>
+          </SelectField>
           {sources.contracts?.preview.sheets.includes(groupedRegister) &&
             <DarkCyanButton type="button" disabled={busy || finished} onClick={useGroupedRegister}>
               Использовать шаблон «Все оформления»
@@ -354,7 +355,8 @@ export default function CreditExcelImportModal({
             <SourceFieldset key={kind} disabled={busy || finished}>
               <legend>{sourceTitles[kind]}</legend>
               {(!blockMode || kind === "contracts") && <Options>
-                <label>Лист
+                <SelectField>
+                  <FieldLabel>Лист</FieldLabel>
                   <CustomSelect
                     value={source.sheetName}
                     dropdownInPortal
@@ -362,7 +364,7 @@ export default function CreditExcelImportModal({
                       changeSource(kind, { ...source, sheetName: event.target.value, headerRow: "" })}
                     options={source.preview.sheets.map(sheet => ({ value: sheet, label: sheet }))}
                   />
-                </label>
+                </SelectField>
                 <label>Строка заголовков (0 — без заголовков)
                   <input type="number" min={0} max={1048576} value={source.headerRow}
                     onChange={event => changeSource(kind, { ...source, headerRow: event.target.value })} />
@@ -385,7 +387,8 @@ export default function CreditExcelImportModal({
                     </table>
                   </Preview>}
                   <Options>
-                    {kind === "contracts" && <label>Поиск существующего клиента
+                    {kind === "contracts" && <SelectField>
+                      <FieldLabel>Поиск существующего клиента</FieldLabel>
                       <CustomSelect<"clientId" | "clientPhone">
                         value={clientField}
                         dropdownInPortal
@@ -401,10 +404,10 @@ export default function CreditExcelImportModal({
                           { value: "clientPhone", label: "По телефону" },
                         ]}
                       />
-                    </label>}
+                    </SelectField>}
                     {sourceFields(kind).map(field => (
-                      <label key={field.key}>
-                        {field.label}{field.required ? " *" : ""}
+                      <SelectField key={field.key}>
+                        <FieldLabel>{field.label}{field.required ? " *" : ""}</FieldLabel>
                         <CustomSelect<number>
                           value={source.columns[field.key] ?? 0}
                           placeholder={field.required ? "Выберите колонку" : "Пропустить"}
@@ -423,7 +426,7 @@ export default function CreditExcelImportModal({
                             })),
                           ]}
                         />
-                      </label>
+                      </SelectField>
                     ))}
                   </Options>
                 </>
@@ -568,6 +571,18 @@ const SectionHeading = styled.div`
   gap: 2px;
   span { font-size: 14px; font-weight: 600; color: #1f2937; }
   small { font-size: 12px; color: #83909d; }
+`;
+
+const SelectField = styled.div`
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+`;
+
+const FieldLabel = styled.span`
+  color: #475569;
+  font-size: 13px;
+  line-height: 1.35;
 `;
 
 const ToggleList = styled.div`
