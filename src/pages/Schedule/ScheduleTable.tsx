@@ -20,6 +20,7 @@ import InvestorSelect from "../../components/ui/fields/InvestorSelect";
 import ObjectTypeSelect from "../../components/ui/fields/ObjectTypeSelect";
 import DarkCyanButton from "../../components/ui/Buttons/DarkCyanButton";
 import NewPaymentModal from "../../components/modal/NewPaymentModal";
+import type { CreatePaymentRequest } from "../../api/types/payment";
 import ViewCreditModal from "../../components/modal/ViewCreditModal";
 import BaseModal from "../../components/modal/BASE/modalCRUBase";
 import useSchedule from "../../api/hooks/useSchedule";
@@ -585,30 +586,14 @@ const ScheduleTable = forwardRef<ScheduleTableHandle, ScheduleTableProps>(
   );
 
   const handleSavePayment = useCallback(
-    async (paymentData: {
-      paymentDate: string;
-      principalAmount: number;
-      paymentMethod: "cash" | "card";
-      bankCardId?: number;
-    }) => {
-      try {
-        if (!selectedScheduleForPayment) return;
-        const paymentRequest = {
-          creditId: selectedScheduleForPayment.creditId,
-          paymentAmount: paymentData.principalAmount,
-          datePayment: paymentData.paymentDate,
-          type: paymentData.paymentMethod,
-          bankCardId: paymentData.bankCardId,
-        };
-        await createPayment(paymentRequest);
-        await loadSchedules();
-        setIsPaymentModalOpen(false);
-        setSelectedScheduleForPayment(null);
-        setSelectedCredit(null);
-      } catch (error) {
-        console.error("Ошибка при сохранении платежа:", error);
-        throw error;
-      }
+    async (paymentData: CreatePaymentRequest) => {
+      if (!selectedScheduleForPayment) return null;
+
+      const result = await createPayment(paymentData);
+      if (!result) return null;
+
+      await loadSchedules();
+      return result;
     },
     [selectedScheduleForPayment, createPayment, loadSchedules]
   );

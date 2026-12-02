@@ -24,6 +24,7 @@ import useExport from "../api/hooks/useExport";
 import creditService from "../api/services/creditService";
 import { formatDate } from "../utils/dateFormatter";
 import NewPaymentModal from "../components/modal/NewPaymentModal";
+import type { CreatePaymentRequest } from "../api/types/payment";
 import ViewCreditModal from "../components/modal/ViewCreditModal";
 import { formatMoney } from "../utils/formatPrice";
 import usePayment from "../api/hooks/usePayment";
@@ -836,29 +837,14 @@ const CreditControlPage = () => {
     }
   };
 
-  const handleSavePayment = async (paymentData: {
-    paymentDate: string;
-    principalAmount: number;
-    paymentMethod: "cash" | "card";
-  }) => {
-    try {
-      if (!selectedCredit) return;
+  const handleSavePayment = async (paymentData: CreatePaymentRequest) => {
+    if (!selectedCredit) return null;
 
-      const paymentRequest = {
-        creditId: selectedCredit.id,
-        paymentAmount: paymentData.principalAmount,
-        datePayment: paymentData.paymentDate,
-        type: paymentData.paymentMethod,
-      };
+    const result = await createPayment(paymentData);
+    if (!result) return null;
 
-      const result = await createPayment(paymentRequest);
-
-      await loadCredits();
-      setIsPaymentModalOpen(false);
-      return result;
-    } catch (error) {
-      console.error("Ошибка при сохранении платежа:", error);
-    }
+    await loadCredits();
+    return result;
   };
 
   const handleAccept = async (rowData: any[]) => {

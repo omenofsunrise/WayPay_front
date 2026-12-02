@@ -9,9 +9,14 @@ import GrayButton from "../ui/Buttons/GrayButton";
 import Checkbox from "../ui/CheckBoxes/Checkbox";
 import CustomCalendar from "../ui/fields/CustomCalendar";
 import BankCardSelect from "../ui/fields/BankCardSelect";
+import ObjectTypeSelect from "../ui/fields/ObjectTypeSelect";
 import { useAuth } from "../../сontext/AuthContext";
 import { useClientFeedbackPrompt } from "../../сontext/ClientFeedbackContext";
-import type { CreatePaymentResponse } from "../../api/types/payment";
+import type {
+  CreatePaymentRequest,
+  CreatePaymentResponse,
+} from "../../api/types/payment";
+import { extractErrorMessage } from "../../api/utils/errorMessage";
 import { formatPhoneHref } from "../../utils/phoneUtils";
 import PhoneLink from "../ui/links/PhoneLink";
 
@@ -24,12 +29,9 @@ export interface NewPaymentModalProps {
   currentMonthDebt: number;
   isOpen: boolean;
   onClose: () => void;
-  onSubmit: (paymentData: {
-    paymentDate: string;
-    principalAmount: number;
-    paymentMethod: "cash" | "card";
-    bankCardId?: number;
-  }) => Promise<CreatePaymentResponse | number | null | void>;
+  onSubmit: (
+    paymentData: CreatePaymentRequest
+  ) => Promise<CreatePaymentResponse | null>;
   onPrintReceipt?: (paymentId: number) => void;
   clientId?: number;
 }
@@ -85,6 +87,9 @@ const NewPaymentModal: React.FC<NewPaymentModalProps> = ({
   const [selectedBankCardId, setSelectedBankCardId] = useState<number>(0);
   const [selectedBankCardDetails, setSelectedBankCardDetails] =
     useState<string>("");
+  const [paymentFolderId, setPaymentFolderId] = useState<number>();
+  const [paymentFolderName, setPaymentFolderName] = useState("");
+  const [submitError, setSubmitError] = useState("");
   const [totalAmount, setTotalAmount] = useState<number>(0);
   const [remainingDebt, setRemainingDebt] = useState<number>(currentDebt);
   const [isDebtPaid, setIsDebtPaid] = useState<boolean>(currentDebt <= 0);
@@ -134,6 +139,9 @@ const NewPaymentModal: React.FC<NewPaymentModalProps> = ({
       setPaymentMethod(undefined);
       setSelectedBankCardId(0);
       setSelectedBankCardDetails("");
+      setPaymentFolderId(undefined);
+      setPaymentFolderName("");
+      setSubmitError("");
       setTotalAmount(0);
       setRemainingDebt(currentDebt);
       setIsDebtPaid(currentDebt <= 0);
@@ -180,26 +188,28 @@ const NewPaymentModal: React.FC<NewPaymentModalProps> = ({
       return;
     }
 
-    const paymentData = {
-      paymentDate,
-      principalAmount: totalAmount,
-      paymentMethod,
-    };
-
     setIsSubmitting(true);
+    setSubmitError("");
 
     try {
-      const result = await onSubmit(
-        paymentMethod === "card" && selectedBankCardId
-          ? { ...paymentData, bankCardId: selectedBankCardId }
-          : paymentData
-      );
+      const result = await onSubmit({
+        creditId,
+        paymentAmount: totalAmount,
+        datePayment: paymentDate,
+        type: paymentMethod,
+        bankCardId: paymentMethod === "card" ? selectedBankCardId : undefined,
+        paymentFolderId,
+      });
 
-      // Ответ может быть числом (id, старое поведение) или объектом платежа.
-      const resultObj = result && typeof result === "object" ? result : null;
-      const paymentId = typeof result === "number" ? result : resultObj?.id;
-      const isLast = resultObj?.isLast ?? false;
-      const feedbackClientId = resultObj?.clientId ?? clientId;
+      if (!result) {
+        setSubmitError(
+          "Не удалось создать платёж. Проверьте данные и попробуйте ещё раз."
+        );
+        return;
+      }
+
+      const { id: paymentId, isLast } = result;
+      const feedbackClientId = result.clientId ?? clientId;
 
       if (printReceipt && paymentId && onPrintReceipt) {
         await onPrintReceipt(paymentId);
@@ -212,7 +222,7 @@ const NewPaymentModal: React.FC<NewPaymentModalProps> = ({
         promptClientFeedback(feedbackClientId, clientName);
       }
     } catch (error) {
-      console.error("Ошибка при создании платежа:", error);
+      setSubmitError(extractErrorMessage(error, "Не удалось создать платёж."));
     } finally {
       setIsSubmitting(false);
     }
@@ -370,6 +380,22 @@ const NewPaymentModal: React.FC<NewPaymentModalProps> = ({
 
                   <FormRow>
                     <InputGroup>
+                      <InputLabel>Папка платежей</InputLabel>
+                      <ObjectTypeSelect
+                        value={paymentFolderName}
+                        onChange={setPaymentFolderName}
+                        onObjectTypeSelect={({ id }) =>
+                          setPaymentFolderId(id || undefined)
+                        }
+                        entityType="payment"
+                        placeholder="Без папки"
+                        aria-label="Папка платежей"
+                      />
+                    </InputGroup>
+                  </FormRow>
+
+                  <FormRow>
+                    <InputGroup>
                       <InputLabel>Способ оплаты</InputLabel>
                       <PaymentMethodContainer>
                         <CheckboxWrapper>
@@ -440,6 +466,7 @@ const NewPaymentModal: React.FC<NewPaymentModalProps> = ({
               </DarkCyanButton>
             )}
           </ButtonContainer>
+          {submitError && <ErrorText role="alert">{submitError}</ErrorText>}
         </ModalWrapper>
       </ModalContent>
     </ModalOverlay>

@@ -76,11 +76,13 @@ const ObjectTypeSelect = ({
 
   const dropdownRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const [menuPosition, setMenuPosition] = useState({
-    top: 0,
-    left: 0,
-    width: 0,
-  });
+  const [menuPosition, setMenuPosition] = useState<{
+    top?: number;
+    bottom?: number;
+    left: number;
+    width: number;
+    maxHeight: number;
+  }>({ top: 0, left: 0, width: 0, maxHeight: 400 });
 
   // Получение данных с пагинацией
   const fetchObjectTypes = async (
@@ -196,10 +198,15 @@ const ObjectTypeSelect = ({
   const updateMenuPosition = () => {
     if (inputRef.current) {
       const rect = inputRef.current.getBoundingClientRect();
+      const spaceBelow = window.innerHeight - rect.bottom;
+      const opensUp = spaceBelow < 240 && rect.top > spaceBelow;
+      const availableSpace = opensUp ? rect.top : spaceBelow;
       setMenuPosition({
-        top: rect.bottom,
+        top: opensUp ? undefined : rect.bottom,
+        bottom: opensUp ? window.innerHeight - rect.top : undefined,
         left: rect.left,
         width: rect.width,
+        maxHeight: Math.min(400, availableSpace - 8),
       });
     }
   };
@@ -242,7 +249,7 @@ const ObjectTypeSelect = ({
       onObjectTypeSelect({
         id: 0,
         name: "",
-        entityType: "credit",
+        entityType,
       });
     }
   };
@@ -312,6 +319,7 @@ const ObjectTypeSelect = ({
 
   const handleManageSubmit = async (e?: React.FormEvent) => {
     e?.preventDefault();
+    e?.stopPropagation();
     if (!manageModalMode || !manageName.trim()) return;
 
     if (manageModalMode === "create") {
@@ -425,11 +433,8 @@ const ObjectTypeSelect = ({
                 transition={{ duration: 0.2 }}
                 ref={dropdownRef}
                 style={{
-                  position: "absolute",
-                  top: `${menuPosition.top}px`,
-                  left: `${menuPosition.left}px`,
-                  width: `${menuPosition.width}px`,
-                  maxHeight: "400px",
+                  ...menuPosition,
+                  position: "fixed",
                   zIndex: 1200,
                 }}
               >
@@ -488,7 +493,7 @@ const ObjectTypeSelect = ({
       </InputContainer>
 
       {/* Модальное окно с типами объектов */}
-      <AnimatePresence>
+      <Portal>
         {isModalOpen && (
           <BaseModal
             title="Выбор папки"
@@ -565,9 +570,9 @@ const ObjectTypeSelect = ({
             </ModalContentWrapper>
           </BaseModal>
         )}
-      </AnimatePresence>
+      </Portal>
 
-      <AnimatePresence>
+      <Portal>
         {manageModalMode && (
           <BaseModal
             title={
@@ -595,7 +600,7 @@ const ObjectTypeSelect = ({
             </CreateForm>
           </BaseModal>
         )}
-      </AnimatePresence>
+      </Portal>
     </>
   );
 };

@@ -44,6 +44,7 @@ import PaymentConfirmationGenerator from "../../utils/doxcUtils/paymentConfirmat
 import paymentService from "../../api/services/paymentService";
 import noteService from "../../api/services/noteService";
 import NewPaymentModal from "./NewPaymentModal";
+import type { CreatePaymentRequest } from "../../api/types/payment";
 import EditScheduleDateModal from "./EditScheduleDateModal";
 import { sendWhatsAppMessage } from "../../utils/sendWhatsAppMessage";
 import { formatPhoneHref } from "../../utils/phoneUtils";
@@ -899,37 +900,16 @@ const ViewCreditModal: React.FC<ViewCreditModalProps> = ({
     }
   };
 
-  const handleSavePayment = async (paymentData: {
-    paymentDate: string;
-    principalAmount: number;
-    paymentMethod: "cash" | "card";
-    bankCardId?: number;
-  }) => {
-    try {
-      if (!creditData) return;
+  const handleSavePayment = async (paymentData: CreatePaymentRequest) => {
+    if (!creditData) return null;
 
-      const paymentRequest = {
-        creditId: creditData.id,
-        paymentAmount: paymentData.principalAmount,
-        datePayment: paymentData.paymentDate,
-        type: paymentData.paymentMethod,
-        bankCardId: paymentData.bankCardId,
-      };
+    const result = await createPayment(paymentData);
+    if (!result) return null;
 
-      const result = await createPayment(paymentRequest);
-
-      // Перезагружаем данные после успешного платежа
-      await loadPayments();
-      await loadSchedules();
-
-      setIsPaymentModalOpen(false);
-      setSelectedScheduleForPayment(null);
-
-      return result;
-    } catch (error) {
-      console.error("Ошибка при сохранении платежа:", error);
-      throw error;
-    }
+    // Перезагружаем данные после успешного платежа
+    await loadPayments();
+    await loadSchedules();
+    return result;
   };
 
   const handlePrintReceipt = async (paymentId: number) => {

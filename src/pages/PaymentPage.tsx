@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from "react";
+import styled from "styled-components";
 import usePersistedState from "../hooks/usePersistedState";
 import ExportButton from "../components/ui/Buttons/ExportButton";
 import CustomInput from "../components/ui/fields/CustomInput";
@@ -26,6 +27,8 @@ import PrintIcon from "../assets/ui/print.svg?react";
 import UserSelect from "../components/ui/fields/UserSelect";
 import { useEmployee } from "../api/hooks/useEmployee";
 import CustomSelect from "../components/ui/fields/CustomSelect";
+import ObjectTypeSelect from "../components/ui/fields/ObjectTypeSelect";
+import type { ObjectType } from "../api/types/objectType";
 import useBankCards from "../api/hooks/useBankCard";
 import type { EmployeeFullnames } from "../api/types/employee";
 import DarkCyanButton from "../components/ui/Buttons/DarkCyanButton";
@@ -96,6 +99,10 @@ const PaymentPage = () => {
     "paymentsJournal.bankCard",
     0
   );
+  const [paymentFolder, setPaymentFolder] = usePersistedState<
+    Pick<ObjectType, "id" | "name"> | null
+  >("paymentsJournal.paymentFolder", null);
+  const paymentFolderId = paymentFolder?.id;
   const [employees, setEmployees] = useState<EmployeeFullnames[]>([]);
   const [isPageSizeReady, setIsPageSizeReady] = useState(false);
   const columnToApiSortMap: Record<number, string> = {
@@ -230,6 +237,7 @@ const PaymentPage = () => {
     const params: PaymentParams = {
       page: currentPage,
       pageSize: itemsPerPage,
+      paymentFolderId,
       clientFullname: fullnameFilter.trim() || undefined,
       employeeFullname: employeeFullname.trim() || undefined,
       dateFrom: dateFromFilter ? parseDateInput(dateFromFilter) : undefined,
@@ -285,6 +293,7 @@ const PaymentPage = () => {
     confirmedFilter,
     typeFilter,
     bankCardId,
+    paymentFolderId,
     dateFromFilter,
     dateToFilter,
     amountFromFilter,
@@ -389,6 +398,11 @@ const PaymentPage = () => {
     setCurrentPage(1);
   };
 
+  const handlePaymentFolderSelect = ({ id, name }: ObjectType) => {
+    setPaymentFolder(id ? { id, name } : null);
+    setCurrentPage(1);
+  };
+
   const handleClearInvestorFilter = () => {
     setInvestorName("");
     setInvestorId(null);
@@ -414,7 +428,8 @@ const PaymentPage = () => {
       ) ||
       confirmedFilter !== "all" ||
       typeFilter !== "all" ||
-      bankCardId !== 0,
+      bankCardId !== 0 ||
+      paymentFolderId !== undefined,
     [
       fullnameFilter,
       investorName,
@@ -428,6 +443,7 @@ const PaymentPage = () => {
       confirmedFilter,
       typeFilter,
       bankCardId,
+      paymentFolderId,
     ]
   );
 
@@ -440,6 +456,7 @@ const PaymentPage = () => {
     setConfirmedFilter("all");
     setTypeFilter("all");
     setBankCardId(0);
+    setPaymentFolder(null);
     setDateFromFilter("");
     setDateToFilter("");
     setAmountFromFilter("");
@@ -454,6 +471,7 @@ const PaymentPage = () => {
     setConfirmedFilter,
     setTypeFilter,
     setBankCardId,
+    setPaymentFolder,
     setDateFromFilter,
     setDateToFilter,
     setAmountFromFilter,
@@ -484,6 +502,7 @@ const PaymentPage = () => {
           const params: PaymentParams = {
             page,
             pageSize,
+            paymentFolderId,
             clientFullname: fullnameFilter.trim() || undefined,
             employeeFullname: employeeFullname.trim() || undefined,
             dateFrom: dateFromFilter
@@ -796,7 +815,7 @@ const PaymentPage = () => {
         </TitleField>
       )}
 
-      <FilterField style={{ gap: "15px" }}>
+      <PaymentFilters>
         <CustomInput
           inputType="text"
           placeholder="Клиент"
@@ -873,7 +892,19 @@ const PaymentPage = () => {
             setCurrentPage(1);
           }}
         />
-      </FilterField>
+        <ObjectTypeSelect
+          value={paymentFolder?.name ?? ""}
+          onChange={(name) => {
+            if (paymentFolder && name) {
+              setPaymentFolder({ ...paymentFolder, name });
+            }
+          }}
+          onObjectTypeSelect={handlePaymentFolderSelect}
+          entityType="payment"
+          placeholder="Папка платежей"
+          aria-label="Фильтр по папке платежей"
+        />
+      </PaymentFilters>
 
       {!isLoading && !error && paymentsData && (
         <div
@@ -1026,5 +1057,14 @@ const PaymentPage = () => {
     </PageLayout>
   );
 };
+
+const PaymentFilters = styled(FilterField)`
+  flex-wrap: wrap;
+
+  > * {
+    flex: 1 1 145px;
+    min-width: 0;
+  }
+`;
 
 export default PaymentPage;
