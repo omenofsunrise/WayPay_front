@@ -941,9 +941,10 @@ const ModalContainer = styled.div`
   position: relative;
   background-color: white;
   border-radius: 8px;
-  width: auto;
-  max-width: 90vw;
-  min-width: min(800px, calc(100vw - 32px));
+  width: min(1120px, calc(100vw - 32px));
+  max-width: none;
+  min-width: 0;
+  box-sizing: border-box;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
   padding: 30px;
   max-height: 95vh;
@@ -1050,7 +1051,7 @@ const ColumnsContainer = styled.div`
   display: flex;
   gap: 20px;
 
-  @media (max-width: 768px) {
+  @media (max-width: 1024px) {
     flex-direction: column;
     width: 100%;
   }
@@ -1195,7 +1196,8 @@ const InputsColumn = styled.div`
   display: flex;
   flex-direction: column;
   gap: 14px;
-  width: 800px;
+  width: auto;
+  min-width: 0;
 
   @media (max-width: 768px) {
     width: 100%;
@@ -1222,14 +1224,17 @@ const InputRow = styled.div`
 
 const InputGroup = styled.div`
   flex: 1;
+  min-width: 0;
 `;
 
 const ResultsColumn = styled.div`
   flex: 0.6;
+  min-width: 300px;
 
-  @media (max-width: 768px) {
+  @media (max-width: 1024px) {
     flex: none;
     width: 100%;
+    min-width: 0;
   }
 `;
 
