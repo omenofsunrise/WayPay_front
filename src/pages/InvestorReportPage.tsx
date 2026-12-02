@@ -594,6 +594,16 @@ const InvestorReportPage = () => {
                         )}
 
                         ${createCard(
+                          commonIncomeSvg,
+                          formatMoney(
+                            (
+                              report.investment + (report.balance ?? 0)
+                            ).toString()
+                          ),
+                          "Общая сумма с прибылью"
+                        )}
+
+                        ${createCard(
                           debtSvg,
                           formatMoney(report.delinquencyAmount.toString()),
                           "Просрочки руб."
@@ -1031,6 +1041,18 @@ const InvestorReportPage = () => {
         </IconContainer>
         <ReportValue>{formatMoney(report.balance.toString())}</ReportValue>
         <ReportLabel>Касса</ReportLabel>
+      </ReportCard>
+
+      <ReportCard>
+        <IconContainer>
+          <Icon src={commonIncomeSvg} alt="Total with profit" />
+        </IconContainer>
+        <ReportValue>
+          {formatMoney(
+            (report.investment + (report.balance ?? 0)).toString()
+          )}
+        </ReportValue>
+        <ReportLabel>Общая сумма с прибылью</ReportLabel>
       </ReportCard>
 
       <ReportCard>

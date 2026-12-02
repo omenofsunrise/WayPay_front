@@ -2636,10 +2636,19 @@ const ModalOverlay = styled.div<{ isOpen: boolean }>`
   justify-content: center;
   z-index: 1000;
   color: black;
+  padding: 10px;
+  box-sizing: border-box;
+
+  @media (max-width: 768px) {
+    padding: 0;
+    align-items: stretch;
+  }
 `;
 
 const ModalWrapper = styled.div`
-  margin: 10px;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
 `;
 
 const PaymentNoteOverlay = styled.div<{ isOpen: boolean }>`
@@ -2792,12 +2801,15 @@ const ModalContent = styled.div`
   overflow-y: auto;
   overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
+  box-sizing: border-box;
+  max-width: 100%;
 
   @media (max-width: 768px) {
-    width: calc(100vw - 16px);
-    height: 95vh;
+    width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
     padding: 12px;
-    border-radius: 8px;
+    border-radius: 0;
   }
 `;
 

@@ -203,26 +203,28 @@ const CreditPrintPage = () => {
                 <CardTitle>Платежи</CardTitle>
               </CardHeader>
               {payments.length > 0 ? (
-                <Table>
-                  <thead>
-                    <tr>
-                      <Th>Дата</Th>
-                      <Th $right>Сумма</Th>
-                      <Th>Способ</Th>
-                      <Th>Принял</Th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {payments.map((payment) => (
-                      <tr key={payment.id}>
-                        <Td>{date(payment.paymentDate)}</Td>
-                        <Td $right>{money(payment.paymentAmount)}</Td>
-                        <Td>{paymentTypeLabel(payment.type)}</Td>
-                        <Td>{dash(payment.employeeFullName)}</Td>
+                <TableViewport>
+                  <Table>
+                    <thead>
+                      <tr>
+                        <Th>Дата</Th>
+                        <Th $right>Сумма</Th>
+                        <Th>Способ</Th>
+                        <Th>Принял</Th>
                       </tr>
-                    ))}
-                  </tbody>
-                </Table>
+                    </thead>
+                    <tbody>
+                      {payments.map((payment) => (
+                        <tr key={payment.id}>
+                          <Td>{date(payment.paymentDate)}</Td>
+                          <Td $right>{money(payment.paymentAmount)}</Td>
+                          <Td>{paymentTypeLabel(payment.type)}</Td>
+                          <Td>{dash(payment.employeeFullName)}</Td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </Table>
+                </TableViewport>
               ) : (
                 <Muted>Платежей ещё не было.</Muted>
               )}
@@ -239,33 +241,35 @@ const CreditPrintPage = () => {
                     <span>Оплачено: {paidCount}</span>
                     <span>Осталось: {schedule.length - paidCount}</span>
                   </ScheduleSummary>
-                  <Table>
-                    <thead>
-                      <tr>
-                        <Th>Дата</Th>
-                        <Th $right>Платёж</Th>
-                        <Th $right>Остаток</Th>
-                        <Th $right>Статус</Th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {schedule.map((item) => {
-                        const paid = Boolean(item.isPaid || item.payed);
-                        return (
-                          <tr key={item.id}>
-                            <Td>{date(item.paymentDate)}</Td>
-                            <Td $right>{money(item.paymentAmount)}</Td>
-                            <Td $right>{money(item.rest)}</Td>
-                            <Td $right>
-                              <PayFlag $paid={paid}>
-                                {paid ? "Оплачен" : "Ожидается"}
-                              </PayFlag>
-                            </Td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </Table>
+                  <TableViewport>
+                    <Table>
+                      <thead>
+                        <tr>
+                          <Th>Дата</Th>
+                          <Th $right>Платёж</Th>
+                          <Th $right>Остаток</Th>
+                          <Th $right>Статус</Th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {schedule.map((item) => {
+                          const paid = Boolean(item.isPaid || item.payed);
+                          return (
+                            <tr key={item.id}>
+                              <Td>{date(item.paymentDate)}</Td>
+                              <Td $right>{money(item.paymentAmount)}</Td>
+                              <Td $right>{money(item.rest)}</Td>
+                              <Td $right>
+                                <PayFlag $paid={paid}>
+                                  {paid ? "Оплачен" : "Ожидается"}
+                                </PayFlag>
+                              </Td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </Table>
+                  </TableViewport>
                 </>
               ) : (
                 <Muted>График платежей отсутствует.</Muted>
@@ -290,6 +294,7 @@ const Page = styled.div`
   background: #f3f4f6;
   padding: 20px 12px 48px;
   box-sizing: border-box;
+  overflow-x: hidden;
 
   @media print {
     background: #fff;
@@ -299,8 +304,10 @@ const Page = styled.div`
 `;
 
 const Container = styled.div`
+  width: 100%;
   max-width: 760px;
   margin: 0 auto;
+  min-width: 0;
 `;
 
 const TopBar = styled.div`
@@ -361,6 +368,11 @@ const Card = styled.div`
   padding: 18px;
   margin-bottom: 16px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  min-width: 0;
+
+  @media (max-width: 480px) {
+    padding: 14px 12px;
+  }
 
   @media print {
     box-shadow: none;
@@ -375,6 +387,7 @@ const CardHeader = styled.div`
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 14px;
+  flex-wrap: wrap;
 `;
 
 const CardTitle = styled.h2`
@@ -399,6 +412,10 @@ const FieldsGrid = styled.div`
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
+
+  @media (max-width: 420px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
 
   @media (min-width: 560px) {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -438,6 +455,7 @@ const ScheduleSummary = styled.div`
 const Table = styled.table`
   width: 100%;
   border-collapse: collapse;
+  table-layout: fixed;
 
   tbody tr:nth-child(even) {
     background: #f9fafb;
@@ -446,6 +464,27 @@ const Table = styled.table`
   @media print {
     tr {
       break-inside: avoid;
+    }
+  }
+`;
+
+const TableViewport = styled.div`
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+
+  @media (max-width: 520px) {
+    ${Table} {
+      min-width: 500px;
+    }
+  }
+
+  @media print {
+    overflow: visible;
+
+    ${Table} {
+      min-width: 0;
     }
   }
 `;
@@ -466,6 +505,7 @@ const Td = styled.td<{ $right?: boolean }>`
   font-size: 13px;
   color: #374151;
   text-align: ${(p) => (p.$right ? "right" : "left")};
+  overflow-wrap: anywhere;
 `;
 
 const PayFlag = styled.span<{ $paid: boolean }>`

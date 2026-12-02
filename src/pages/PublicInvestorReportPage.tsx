@@ -123,6 +123,11 @@ const PublicInvestorReportPage = () => {
                 />
                 <Tile label="Баланс" value={money(report.balance)} accent />
                 <Tile
+                  label="Общая сумма с прибылью"
+                  value={money(report.investment + (report.balance ?? 0))}
+                  accent
+                />
+                <Tile
                   label="Активных договоров"
                   value={String(report.activeCreditsAmount ?? 0)}
                 />
