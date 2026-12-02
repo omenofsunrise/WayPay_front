@@ -649,7 +649,7 @@ const CalculatorModal = ({ onClose }: CalculatorModalProps) => {
     <ModalOverlay>
       <ModalContainer onClick={(e) => e.stopPropagation()}>
         <CancelButton onClick={handleCancel} />
-        <TitleField style={{ marginTop: 0, padding: "0 24px 0 24px", gap: 16 }}>
+        <CalculatorHeader>
           <TemplatesBar>
             <TemplatesLabel>Шаблоны:</TemplatesLabel>
             <TemplatesChips>
@@ -732,7 +732,7 @@ const CalculatorModal = ({ onClose }: CalculatorModalProps) => {
             </ExportFormatSelect>
             <ExportButton onClick={handleExport} />
           </div>
-        </TitleField>
+        </CalculatorHeader>
         <ModalContent>
           <ModeSwitcher>
             {CALCULATION_MODE_OPTIONS.map((option) => (
@@ -929,6 +929,12 @@ const ModalOverlay = styled.div`
   justify-content: center;
   align-items: center;
   z-index: 1000;
+
+  @media (max-width: 768px) {
+    align-items: flex-start;
+    overflow-y: auto;
+    padding: 8px 0;
+  }
 `;
 
 const ModalContainer = styled.div`
@@ -945,8 +951,14 @@ const ModalContainer = styled.div`
   -webkit-overflow-scrolling: touch;
 
   @media (max-width: 600px) {
+    width: calc(100vw - 16px);
+    min-width: 0;
+    max-width: none;
+    max-height: none;
+    box-sizing: border-box;
     padding: 16px;
     border-radius: 8px;
+    overflow-x: hidden;
   }
 
   &.modal-container-for-export {
@@ -957,8 +969,30 @@ const ModalContainer = styled.div`
   }
 `;
 
+const CalculatorHeader = styled(TitleField)`
+  margin-top: 0;
+  padding: 0 24px;
+  gap: 16px;
+
+  @media (max-width: 768px) {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 0 32px 0 0;
+    gap: 12px;
+
+    & > div:last-child {
+      width: 100%;
+      margin-left: 0 !important;
+    }
+  }
+`;
+
 const ModalContent = styled.div`
   padding: 16px 24px 20px;
+
+  @media (max-width: 768px) {
+    padding: 16px 0 20px;
+  }
 `;
 
 const ModeSwitcher = styled.div`
@@ -969,6 +1003,10 @@ const ModeSwitcher = styled.div`
   margin-bottom: 16px;
   padding-bottom: 16px;
   border-bottom: 1px solid #e5e7eb;
+
+  @media (max-width: 768px) {
+    flex-direction: column;
+  }
 `;
 
 const ModeCard = styled.button<{ $active: boolean }>`
@@ -1011,6 +1049,11 @@ const ModeCardDescription = styled.span`
 const ColumnsContainer = styled.div`
   display: flex;
   gap: 20px;
+
+  @media (max-width: 768px) {
+    flex-direction: column;
+    width: 100%;
+  }
 `;
 
 const TemplatesBar = styled.div`
@@ -1019,6 +1062,11 @@ const TemplatesBar = styled.div`
   gap: 12px;
   flex: 1;
   min-width: 0;
+
+  @media (max-width: 768px) {
+    align-items: flex-start;
+    flex-direction: column;
+  }
 `;
 
 const TemplatesLabel = styled.span`
@@ -1149,6 +1197,11 @@ const InputsColumn = styled.div`
   gap: 14px;
   width: 800px;
 
+  @media (max-width: 768px) {
+    width: 100%;
+    min-width: 0;
+  }
+
   /* Единый вид всех полей: высоту не фиксируем жёстко, иначе поле даты
      (обёртка CustomCalendar с собственным padding) расходится по высоте
      с текстовыми CustomInput. Оставляем только размер шрифта. */
@@ -1160,6 +1213,11 @@ const InputsColumn = styled.div`
 const InputRow = styled.div`
   display: flex;
   gap: 32px;
+
+  @media (max-width: 600px) {
+    flex-direction: column;
+    gap: 12px;
+  }
 `;
 
 const InputGroup = styled.div`
@@ -1168,6 +1226,11 @@ const InputGroup = styled.div`
 
 const ResultsColumn = styled.div`
   flex: 0.6;
+
+  @media (max-width: 768px) {
+    flex: none;
+    width: 100%;
+  }
 `;
 
 const ResultsContainer = styled.div`
@@ -1184,6 +1247,13 @@ const ResultsContainer = styled.div`
   padding: 30px;
   max-height: 320px;
   gap: 15px;
+  box-sizing: border-box;
+
+  @media (max-width: 768px) {
+    width: 100%;
+    max-height: none;
+    padding: 20px 16px;
+  }
 `;
 
 const Label = styled.label`
