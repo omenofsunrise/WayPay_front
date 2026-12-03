@@ -94,3 +94,49 @@ export type CalcInvestorReport = {
   balance: number;
   entries: CalcInvestorPeriod[];
 };
+
+export type CalcFormulaAnalysisCell = {
+  row: number;
+  column: number;
+  value?: string;
+  formula?: string;
+};
+
+export type CalcFormulaAnalysisSheet = {
+  id: string;
+  name: string;
+  rowCount: number;
+  columnCount: number;
+  cells: CalcFormulaAnalysisCell[];
+};
+
+export type CalcFormulaAnalysisRequest = {
+  sheets: CalcFormulaAnalysisSheet[];
+};
+
+export type CalcFormulaMetricSuggestion = {
+  code: string;
+  sheetId: string;
+  row: number;
+  column: number;
+  mode: "value" | "series";
+  groupBy: "day" | "month";
+  confidence: "high" | "medium";
+  reason: string;
+};
+
+export type CalcFormulaReportSuggestion = {
+  field: "investment" | "balance" | "paymentIncome" | "investorPaymentIncome" | "selfPaymentIncome";
+  sheetId: string;
+  row: number;
+  column: number;
+  confidence: "high" | "medium";
+  reason: string;
+};
+
+export type CalcFormulaAnalysis = {
+  summary: string;
+  metricBindings: CalcFormulaMetricSuggestion[];
+  reportBindings: CalcFormulaReportSuggestion[];
+  warnings: string[];
+};

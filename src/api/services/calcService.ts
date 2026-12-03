@@ -9,6 +9,8 @@ import type {
   CalcSheet,
   CalcSheetSummary,
   CalcInvestorReport,
+  CalcFormulaAnalysis,
+  CalcFormulaAnalysisRequest,
   SaveCalcSheetRequest,
 } from "../types/calc";
 
@@ -44,6 +46,9 @@ const calcService = {
     return (await apiClient.get<CalcInvestorReport[]>("/calc/investor-reports", {
       params: poolId ? { poolId } : undefined,
     })).data;
+  },
+  async analyzeTemplate(request: CalcFormulaAnalysisRequest): Promise<CalcFormulaAnalysis> {
+    return (await apiClient.post<CalcFormulaAnalysis>("/calc/analyze-template", request)).data;
   },
 };
 

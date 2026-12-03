@@ -19,6 +19,8 @@ import type {
   CalcSheetSummary,
   CalcSheetAccessRule,
   CalcAccessLevel,
+  CalcFormulaAnalysis,
+  CalcFormulaAnalysisRequest,
 } from "../../api/types/calc";
 import type { Employee } from "../../api/types/employee";
 import type { InvestorReportCellField } from "../../api/types/investor";
@@ -37,7 +39,7 @@ type MetricBinding = CalcMetricQuery & {
   mode?: "value" | "series";
   groupBy?: "day" | "month";
   rowCount?: number;
-  source?: "template";
+  source?: "template" | "ai";
 };
 
 type InvestorReportTargetType = "investor" | "pool";
@@ -167,6 +169,87 @@ const toSparseSheet = (sheet: Sheet): Sheet => {
     data: undefined,
     celldata,
   };
+};
+
+const AI_CELL_LIMIT = 3_000;
+
+const aiCellText = (value: unknown) => {
+  if (value == null) return undefined;
+  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+    return String(value).slice(0, 500);
+  }
+  try {
+    const serialized = JSON.stringify(value);
+    return serialized === "{}" ? undefined : serialized.slice(0, 500);
+  } catch {
+    return undefined;
+  }
+};
+
+const workbookForAi = (sourceSheets: Sheet[]): { request: CalcFormulaAnalysisRequest; omitted: number } => {
+  const prepared = sourceSheets.slice(0, 12).map((sheet, sheetIndex) => {
+    const sparse = toSparseSheet(sheet);
+    const allCells = (sparse.celldata ?? []).flatMap(({ r, c, v }) => {
+      if (!v) return [];
+      const formula = typeof v.f === "string" ? v.f.slice(0, 1_000) : undefined;
+      const value = aiCellText(v.m ?? v.v);
+      return formula || value ? [{ row: r, column: c, value, formula }] : [];
+    });
+    const byCoordinate = new Map(allCells.map((cell) => [`${cell.row}:${cell.column}`, cell]));
+    const priorities = new Map<string, number>();
+    const prioritize = (cell: (typeof allCells)[number] | undefined, priority: number) => {
+      if (!cell) return;
+      const key = `${cell.row}:${cell.column}`;
+      priorities.set(key, Math.min(priority, priorities.get(key) ?? priority));
+    };
+
+    // Формулы и подписи вокруг них важнее длинных рядов однотипных чисел.
+    allCells.filter((cell) => cell.formula).forEach((cell) => {
+      prioritize(cell, 0);
+      for (let row = Math.max(0, cell.row - 2); row <= cell.row + 2; row += 1) {
+        for (let column = Math.max(0, cell.column - 2); column <= cell.column + 2; column += 1) {
+          prioritize(byCoordinate.get(`${row}:${column}`), 1);
+        }
+      }
+    });
+    allCells.filter((cell) => cell.value && /[A-Za-zА-Яа-яЁё]/.test(cell.value))
+      .forEach((cell) => prioritize(cell, 2));
+    allCells.forEach((cell) => prioritize(cell, 3));
+
+    const maxRow = allCells.reduce((value, cell) => Math.max(value, cell.row + 1), 1);
+    const maxColumn = allCells.reduce((value, cell) => Math.max(value, cell.column + 1), 1);
+    return {
+      sheetIndex,
+      source: sheet,
+      allCells,
+      priorities,
+      maxRow,
+      maxColumn,
+    };
+  });
+
+  const selectedKeys = new Set(prepared.flatMap((sheet) => sheet.allCells.map((cell) => ({
+    key: `${sheet.sheetIndex}:${cell.row}:${cell.column}`,
+    priority: sheet.priorities.get(`${cell.row}:${cell.column}`) ?? 3,
+    sheet: sheet.sheetIndex,
+    row: cell.row,
+    column: cell.column,
+  }))).sort((left, right) => left.priority - right.priority || left.sheet - right.sheet ||
+    left.row - right.row || left.column - right.column).slice(0, AI_CELL_LIMIT).map((cell) => cell.key));
+
+  const sheets = prepared.map(({ source, sheetIndex, allCells, maxRow, maxColumn }) => ({
+    id: source.id ?? `sheet-${source.order ?? sheetIndex}`,
+    name: source.name,
+    rowCount: Math.max(maxRow, source.row ?? 1),
+    columnCount: Math.max(maxColumn, source.column ?? 1),
+    cells: allCells.filter((cell) => selectedKeys.has(`${sheetIndex}:${cell.row}:${cell.column}`)),
+  }));
+  const included = sheets.reduce((sum, sheet) => sum + sheet.cells.length, 0);
+  const omittedInIncludedSheets = prepared.reduce((sum, sheet) => sum + sheet.allCells.length, 0) - included;
+  const omittedInExtraSheets = sourceSheets.slice(12)
+    .reduce((sum, sheet) => sum + (toSparseSheet(sheet).celldata?.length ?? 0), 0);
+  const omitted = omittedInIncludedSheets + omittedInExtraSheets;
+  return { request: { sheets }, omitted };
 };
 
 const sheetToXlsx = (sheet: Sheet) => {
@@ -412,10 +495,13 @@ export default function CalcPage() {
   const [groupBy, setGroupBy] = useState<"day" | "month">("month");
   const [working, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [aiAnalysis, setAiAnalysis] = useState<CalcFormulaAnalysis>();
+  const [aiAnalyzing, setAiAnalyzing] = useState(false);
+  const [aiOmittedCells, setAiOmittedCells] = useState(0);
 
   const selectedMetric = useMemo(() => metrics.find((x) => x.code === metricCode), [metrics, metricCode]);
   const templateCode = selectedMetric?.code ?? "код_показателя";
-  const busy = working || openingSheet || savedSheetsStatus === "loading";
+  const busy = working || openingSheet || savedSheetsStatus === "loading" || aiAnalyzing;
   const workbookSheets = useMemo(() => sheets.map(toSparseSheet), [sheets]);
   const reportTargets = reportTargetType === "investor" ? metricOptions.investors : metricOptions.pools;
   const activeReportBindings = bindingsForSheets(investorReportBindings, sheets);
@@ -544,6 +630,7 @@ export default function CalcPage() {
       setAccessRules(document.accessRules);
       setInvestorCalculations(document.investorCalculations);
       setInvestorReportBindings(document.investorReportBindings);
+      setAiAnalysis(undefined);
       setReportTargetId("");
       const ready = replaceWorkbook(document.sheets);
       setMessage(document.bindings.length
@@ -577,6 +664,7 @@ export default function CalcPage() {
     setAccessRules([]);
     setInvestorCalculations([]);
     setInvestorReportBindings([]);
+    setAiAnalysis(undefined);
     setReportTargetId("");
     setCalculationFields({});
     setCalculationName("");
@@ -685,8 +773,9 @@ export default function CalcPage() {
       for (let index = 0; index < availableBindings.length; index += 1) {
         const binding = availableBindings[index];
         const { sheetId, row, column, mode, groupBy: bindingGroup } = binding;
-        const bindingFrom = binding.source === "template" ? from || binding.from : binding.from;
-        const bindingTo = binding.source === "template" ? to || binding.to : binding.to;
+        const followsConstructorFilters = binding.source === "template" || binding.source === "ai";
+        const bindingFrom = followsConstructorFilters ? from || binding.from : binding.from;
+        const bindingTo = followsConstructorFilters ? to || binding.to : binding.to;
         const query: CalcMetricQuery = {
           code: binding.code,
           ...(bindingFrom && { from: bindingFrom }),
@@ -725,6 +814,94 @@ export default function CalcPage() {
     }
   };
 
+  const analyzeWithAi = async () => {
+    if (!canEdit) return;
+    const currentSheets = workbookRef.current?.getAllSheets() ?? sheets;
+    const prepared = workbookForAi(currentSheets);
+    if (!prepared.request.sheets.some((sheet) => sheet.cells.length)) {
+      setMessage("В таблице нет данных для ИИ-анализа");
+      return;
+    }
+    setAiAnalyzing(true);
+    setAiAnalysis(undefined);
+    setAiOmittedCells(prepared.omitted);
+    setMessage("Нейросеть анализирует формулы и структуру Excel…");
+    try {
+      const result = await calcService.analyzeTemplate(prepared.request);
+      setAiAnalysis(result);
+      setMessage(`ИИ-анализ завершён: найдено привязок ${result.metricBindings.length + result.reportBindings.length}`);
+    } catch (error) {
+      setMessage(requestErrorMessage(error, "Не удалось проанализировать Excel через нейросеть"));
+    } finally {
+      setAiAnalyzing(false);
+    }
+  };
+
+  const applyAiAnalysis = async () => {
+    if (!aiAnalysis || !canEdit) return;
+    const nextMetricBindings = [...bindings];
+    let skippedMetrics = 0;
+    aiAnalysis.metricBindings.forEach((suggestion) => {
+      const metric = metrics.find((item) => item.code === suggestion.code);
+      if (!metric || (metric.requiresInvestor && !investorId)) {
+        skippedMetrics += 1;
+        return;
+      }
+      const binding: MetricBinding = {
+        code: suggestion.code,
+        sheetId: suggestion.sheetId,
+        row: suggestion.row,
+        column: suggestion.column,
+        label: metric.name,
+        mode: suggestion.mode,
+        groupBy: suggestion.groupBy,
+        rowCount: 1,
+        source: "ai",
+        ...(from && { from }),
+        ...(to && { to }),
+        ...(poolId && { poolId: Number(poolId) }),
+        ...(investorId && { investorId: Number(investorId) }),
+      };
+      const duplicate = nextMetricBindings.findIndex((item) =>
+        item.sheetId === binding.sheetId && item.row === binding.row && item.column === binding.column);
+      if (duplicate >= 0) nextMetricBindings[duplicate] = binding;
+      else nextMetricBindings.push(binding);
+    });
+
+    const reportSuggestionsToApply = canManageAccess && reportTargetId ? aiAnalysis.reportBindings : [];
+    const appliedReports = reportSuggestionsToApply.length;
+    if (appliedReports > 0) {
+      setInvestorReportBindings((old) => {
+        const next = [...old];
+        reportSuggestionsToApply.forEach((suggestion) => {
+          const binding: InvestorReportBinding = {
+            targetType: reportTargetType,
+            targetId: Number(reportTargetId),
+            field: suggestion.field,
+            sheetId: suggestion.sheetId,
+            row: suggestion.row,
+            column: suggestion.column,
+          };
+          const key = investorReportBindingKey(binding);
+          const duplicate = next.findIndex((item) => investorReportBindingKey(item) === key);
+          if (duplicate >= 0) next[duplicate] = binding;
+          else next.push(binding);
+        });
+        return next;
+      });
+    }
+
+    setBindings(nextMetricBindings);
+    if (aiAnalysis.metricBindings.length - skippedMetrics > 0) {
+      await refreshMetrics(nextMetricBindings, false, true);
+    }
+    const reportNote = aiAnalysis.reportBindings.length > 0 && !reportTargetId
+      ? " Выберите инвестора или пул и примените анализ ещё раз, чтобы связать итоговые ячейки."
+      : appliedReports ? ` Привязано итогов к отчёту: ${appliedReports}.` : "";
+    const metricNote = skippedMetrics ? ` Пропущено показателей: ${skippedMetrics} — выберите нужного инвестора.` : "";
+    setMessage(`ИИ-настройка применена. Нажмите «Сохранить».${reportNote}${metricNote}`);
+  };
+
   const exportXlsx = () => {
     const book = XLSX.utils.book_new();
     (workbookRef.current?.getAllSheets() ?? sheets).forEach((sheet) =>
@@ -754,6 +931,7 @@ export default function CalcPage() {
       const ready = replaceWorkbook(next);
       setBindings(detection.bindings);
       setInvestorReportBindings([]);
+      setAiAnalysis(undefined);
       setReportTargetId("");
       const details = [
         `Excel импортирован: ${next.length} листов, ${importedCells} заполненных ячеек`,
@@ -949,6 +1127,46 @@ export default function CalcPage() {
           Внутри скобок можно добавить фильтры <code>{";pool=Название;investor=Имя"}</code>.
           После импорта переменные заполнятся автоматически, период берётся из полей «С» и «По».
         </TemplateHint>
+        <PrimaryButton onClick={() => void analyzeWithAi()} disabled={busy || !canEdit}>
+          {aiAnalyzing ? "ИИ анализирует…" : "Настроить формулы с ИИ"}
+        </PrimaryButton>
+        <Hint>ИИ найдёт ячейки с данными WayPay и результаты формул. Перед применением покажет найденные привязки.</Hint>
+        {aiAnalysis && <AiAnalysisBox>
+          <strong>{aiAnalysis.summary}</strong>
+          {aiOmittedCells > 0 && <AiWarning>
+            Большая таблица: однотипных ячеек вне анализа — {aiOmittedCells}. Формулы и подписи получили приоритет.
+          </AiWarning>}
+          {aiAnalysis.metricBindings.length > 0 && <>
+            <AiGroupTitle>Данные WayPay</AiGroupTitle>
+            {aiAnalysis.metricBindings.map((suggestion, index) => {
+              const metric = metrics.find((item) => item.code === suggestion.code);
+              const sheet = sheets.find((item) => item.id === suggestion.sheetId);
+              return <AiSuggestion key={`metric-${index}`}>
+                <span><b>{metric?.name ?? suggestion.code}</b> · {sheet?.name ?? suggestion.sheetId}!
+                  {XLSX.utils.encode_cell({ r: suggestion.row, c: suggestion.column })}</span>
+                <small>{suggestion.reason} · {suggestion.confidence === "high" ? "высокая уверенность" : "нужно проверить"}</small>
+              </AiSuggestion>;
+            })}
+          </>}
+          {aiAnalysis.reportBindings.length > 0 && <>
+            <AiGroupTitle>Результаты отчёта</AiGroupTitle>
+            {aiAnalysis.reportBindings.map((suggestion, index) => {
+              const sheet = sheets.find((item) => item.id === suggestion.sheetId);
+              return <AiSuggestion key={`report-${index}`}>
+                <span><b>{investorReportFieldLabels[suggestion.field]}</b> · {sheet?.name ?? suggestion.sheetId}!
+                  {XLSX.utils.encode_cell({ r: suggestion.row, c: suggestion.column })}</span>
+                <small>{suggestion.reason} · {suggestion.confidence === "high" ? "высокая уверенность" : "нужно проверить"}</small>
+              </AiSuggestion>;
+            })}
+            {!reportTargetId && <AiWarning>Ниже выберите инвестора или пул, чтобы связать с ним найденные результаты.</AiWarning>}
+          </>}
+          {aiAnalysis.warnings.map((warning, index) => <AiWarning key={index}>{warning}</AiWarning>)}
+          {!aiAnalysis.metricBindings.length && !aiAnalysis.reportBindings.length &&
+            <AiWarning>Надёжные привязки не найдены. Формулы можно настроить вручную.</AiWarning>}
+          <Button onClick={() => void applyAiAnalysis()} disabled={busy || !canEdit}>
+            Применить найденные привязки
+          </Button>
+        </AiAnalysisBox>}
         <Label>Показатель</Label>
         <CustomSelect
           value={metricCode}
@@ -1158,6 +1376,17 @@ const TemplateHint = styled.div`
   border-radius:8px; padding:9px 10px; overflow-wrap:anywhere;
   code{color:#078b94;font-family:monospace}
 `;
+const AiAnalysisBox = styled.div`
+  display:flex; flex-direction:column; gap:7px; padding:10px; border:1px solid #b9dfe1;
+  border-radius:9px; background:#f2fbfb; font-size:12px; color:#354052;
+`;
+const AiGroupTitle = styled.div`font-weight:700;color:#078b94;margin-top:3px;`;
+const AiSuggestion = styled.div`
+  display:flex;flex-direction:column;gap:2px;padding:7px;background:#fff;border-radius:7px;
+  border:1px solid #dcebed;overflow-wrap:anywhere;
+  small{color:#738094;line-height:1.35}
+`;
+const AiWarning = styled.div`padding:7px;border-radius:7px;background:#fff8e7;color:#815d16;line-height:1.35;`;
 const Label = styled.label`font-size:13px; color:#5f697b; margin-bottom:-4px;`;
 const TwoColumns = styled.div`display:grid; grid-template-columns:1fr; gap:10px; >div{display:flex; flex-direction:column; gap:6px;}`;
 const BindingList = styled.div`display:flex; flex-direction:column; gap:6px; margin-top:4px; max-height:180px; overflow:auto;`;
