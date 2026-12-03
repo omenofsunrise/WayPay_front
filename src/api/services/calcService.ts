@@ -48,7 +48,11 @@ const calcService = {
     })).data;
   },
   async analyzeTemplate(request: CalcFormulaAnalysisRequest): Promise<CalcFormulaAnalysis> {
-    return (await apiClient.post<CalcFormulaAnalysis>("/calc/analyze-template", request)).data;
+    return (await apiClient.post<CalcFormulaAnalysis>("/calc/analyze-template", request, {
+      // Анализ большой Excel-книги нейросетью занимает заметно дольше
+      // стандартного десятисекундного таймаута API-клиента.
+      timeout: 130_000,
+    })).data;
   },
 };
 
