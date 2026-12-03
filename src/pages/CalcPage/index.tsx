@@ -30,6 +30,10 @@ import {
   type InvestorCalculation,
   type InvestorCalculationField,
 } from "./investorCalculations";
+import {
+  verifyWorkbook,
+  type WorkbookVerificationRun,
+} from "./formulaVerification";
 
 type MetricBinding = CalcMetricQuery & {
   sheetId: string;
@@ -68,12 +72,13 @@ const investorReportBindingKey = ({ targetType, targetId, field }: InvestorRepor
   `${targetType}-${targetId}-${field}`;
 
 type CalcDocument = {
-  version: 3;
+  version: 3 | 4;
   sheets: Sheet[];
   bindings: MetricBinding[];
   accessRules: CalcSheetAccessRule[];
   investorCalculations: InvestorCalculation[];
   investorReportBindings: InvestorReportBinding[];
+  verificationHistory: WorkbookVerificationRun[];
 };
 
 const MAX_DOCUMENT_BYTES = 10_000_000;
@@ -138,7 +143,7 @@ const parseDocument = (content: string): CalcDocument => {
   if (!Array.isArray(parsed?.sheets)) throw new Error("Некорректное содержимое книги");
   const sheets: Sheet[] = parsed.sheets.length ? parsed.sheets : emptySheets();
   return {
-    version: 3,
+    version: parsed.version === 4 ? 4 : 3,
     sheets,
     bindings: Array.isArray(parsed.bindings) ? bindingsForSheets(parsed.bindings, sheets) : [],
     accessRules: Array.isArray(parsed.accessRules) ? parsed.accessRules : [],
@@ -147,6 +152,9 @@ const parseDocument = (content: string): CalcDocument => {
       : [],
     investorReportBindings: Array.isArray(parsed.investorReportBindings)
       ? bindingsForSheets(parsed.investorReportBindings, sheets)
+      : [],
+    verificationHistory: Array.isArray(parsed.verificationHistory)
+      ? parsed.verificationHistory.slice(0, 20)
       : [],
   };
 };
@@ -515,6 +523,7 @@ export default function CalcPage() {
   const [selectedAiSuggestions, setSelectedAiSuggestions] = useState<Set<string>>(new Set());
   const [aiAnalyzing, setAiAnalyzing] = useState(false);
   const [aiOmittedCells, setAiOmittedCells] = useState(0);
+  const [verificationHistory, setVerificationHistory] = useState<WorkbookVerificationRun[]>([]);
 
   const selectedMetric = useMemo(() => metrics.find((x) => x.code === metricCode), [metrics, metricCode]);
   const templateCode = selectedMetric?.code ?? "код_показателя";
@@ -541,6 +550,7 @@ export default function CalcPage() {
     () => calculateInvestors(sheets, investorCalculations),
     [sheets, investorCalculations],
   );
+  const latestVerification = verificationHistory[0];
 
   const handleWorkbookChange = useCallback((nextSheets: Sheet[]) => {
     const pending = workbookReadyRef.current;
@@ -620,12 +630,13 @@ export default function CalcPage() {
   }, [isFullscreen]);
 
   const serialize = (currentSheets: Sheet[] = sheets) => JSON.stringify({
-    version: 3,
+    version: 4,
     sheets: currentSheets.map(toSparseSheet),
     bindings: bindingsForSheets(bindings, currentSheets),
     accessRules,
     investorCalculations,
     investorReportBindings: bindingsForSheets(investorReportBindings, currentSheets),
+    verificationHistory: verificationHistory.slice(0, 20),
   } satisfies CalcDocument);
 
   const save = async () => {
@@ -669,6 +680,7 @@ export default function CalcPage() {
       setAccessRules(document.accessRules);
       setInvestorCalculations(document.investorCalculations);
       setInvestorReportBindings(document.investorReportBindings);
+      setVerificationHistory(document.verificationHistory);
       setAiAnalysis(undefined);
       setSelectedAiSuggestions(new Set());
       setReportTargetId("");
@@ -678,7 +690,7 @@ export default function CalcPage() {
         : result.canEdit ? "Таблица открыта" : "Открыт общий документ — только просмотр");
       await ready;
       if (!signal?.aborted && workbookRef.current && document.bindings.length) {
-        await refreshMetrics(document.bindings, true, result.canEdit);
+        await refreshMetrics(document.bindings, true, result.canEdit, document.investorReportBindings);
       }
     } catch (error) {
       if (signal?.aborted) return;
@@ -704,6 +716,7 @@ export default function CalcPage() {
     setAccessRules([]);
     setInvestorCalculations([]);
     setInvestorReportBindings([]);
+    setVerificationHistory([]);
     setAiAnalysis(undefined);
     setSelectedAiSuggestions(new Set());
     setReportTargetId("");
@@ -798,6 +811,7 @@ export default function CalcPage() {
     items: MetricBinding[] = bindings,
     automatic = false,
     editable = canEdit,
+    reportItems: InvestorReportBinding[] = investorReportBindings,
   ) => {
     if (!items.length) return;
     const workbook = workbookRef.current;
@@ -840,10 +854,33 @@ export default function CalcPage() {
         }
       }
       setBindings(updatedBindings);
-      setSheets(workbookRef.current?.getAllSheets() ?? sheets);
+      const currentSheets = workbookRef.current?.getAllSheets() ?? sheets;
+      setSheets(currentSheets);
+      const verification = verifyWorkbook(
+        currentSheets,
+        updatedBindings.map((binding) => ({
+          sheetId: binding.sheetId,
+          row: binding.row,
+          column: binding.column,
+          label: binding.label,
+          mode: binding.mode,
+        })),
+        bindingsForSheets(reportItems, currentSheets).map((binding) => ({
+          sheetId: binding.sheetId,
+          row: binding.row,
+          column: binding.column,
+          label: investorReportFieldLabels[binding.field],
+        })),
+      );
+      setVerificationHistory((history) => [verification, ...history].slice(0, 20));
+      const verificationText = verification.status === "passed"
+        ? "Расчёт проверен"
+        : verification.status === "warning"
+          ? `Расчёт выполнен с предупреждениями: ${verification.warningCount}`
+          : `Расчёт не прошёл проверку: ошибок ${verification.errorCount}`;
       setMessage(automatic
-        ? `${editable ? "Таблица открыта" : "Открыт общий документ — только просмотр"}. Показатели обновлены: ${availableBindings.length}`
-        : `Обновлено показателей: ${availableBindings.length}`);
+        ? `${editable ? "Таблица открыта" : "Открыт общий документ — только просмотр"}. Показатели обновлены: ${availableBindings.length}. ${verificationText}`
+        : `Обновлено показателей: ${availableBindings.length}. ${verificationText}`);
     } catch (error) {
       setMessage(requestErrorMessage(error, automatic
         ? "Таблица открыта, но показатели WayPay обновить не удалось"
@@ -853,6 +890,33 @@ export default function CalcPage() {
       updatingMetricsRef.current = false;
       setBusy(false);
     }
+  };
+
+  const runVerification = () => {
+    const currentSheets = workbookRef.current?.getAllSheets() ?? sheets;
+    const verification = verifyWorkbook(
+      currentSheets,
+      bindings.map((binding) => ({
+        sheetId: binding.sheetId,
+        row: binding.row,
+        column: binding.column,
+        label: binding.label,
+        mode: binding.mode,
+      })),
+      bindingsForSheets(investorReportBindings, currentSheets).map((binding) => ({
+        sheetId: binding.sheetId,
+        row: binding.row,
+        column: binding.column,
+        label: investorReportFieldLabels[binding.field],
+      })),
+    );
+    setSheets(currentSheets);
+    setVerificationHistory((history) => [verification, ...history].slice(0, 20));
+    setMessage(verification.status === "passed"
+      ? `Расчёт проверен: формул ${verification.formulaCount}, ошибок нет`
+      : verification.status === "warning"
+        ? `Расчёт выполнен с предупреждениями: ${verification.warningCount}`
+        : `Расчёт не прошёл проверку: ошибок ${verification.errorCount}`);
   };
 
   const analyzeWithAi = async () => {
@@ -1001,6 +1065,7 @@ export default function CalcPage() {
       const ready = replaceWorkbook(next);
       setBindings(detection.bindings);
       setInvestorReportBindings([]);
+      setVerificationHistory([]);
       setAiAnalysis(undefined);
       setSelectedAiSuggestions(new Set());
       setReportTargetId("");
@@ -1304,6 +1369,28 @@ export default function CalcPage() {
         />
         <PrimaryButton onClick={insertMetric} disabled={busy || !canEdit}>{insertMode === "series" ? "Сформировать отчёт" : "Вставить в ячейку"}</PrimaryButton>
         <Button onClick={() => void refreshMetrics()} disabled={busy || !bindings.length}>Обновить все ({bindings.length})</Button>
+        <Button onClick={runVerification} disabled={busy}>Проверить расчёт</Button>
+        {latestVerification && <VerificationBox $status={latestVerification.status}>
+          <strong>{latestVerification.status === "passed"
+            ? "Расчёт проверен"
+            : latestVerification.status === "warning"
+              ? "Нужна проверка предупреждений"
+              : "Расчёт содержит ошибки"}</strong>
+          <small>{new Date(latestVerification.createdAt).toLocaleString("ru-RU")} · формул {latestVerification.formulaCount} · ошибок {latestVerification.errorCount} · предупреждений {latestVerification.warningCount}</small>
+          {latestVerification.values.length > 0 && <VerificationValues>
+            {latestVerification.values.map((value, index) => <span key={`${value.kind}-${value.sheetId}-${value.address}-${index}`}>
+              <b>{value.kind === "input" ? "Источник" : "Итог"}: {value.label}</b>
+              <small>{value.sheetName}!{value.address} = {value.value == null || value.value === "" ? "нет значения" : String(value.value)}</small>
+            </span>)}
+          </VerificationValues>}
+          {latestVerification.issues.length > 0 && <VerificationIssues>
+            {latestVerification.issues.slice(0, 20).map((issue, index) => <span key={`${issue.code}-${issue.sheetId}-${issue.address}-${index}`}>
+              <b>{issue.sheetName}!{issue.address}</b> — {issue.message}
+            </span>)}
+            {latestVerification.issues.length > 20 && <small>Показаны первые 20 из {latestVerification.issues.length} проблем</small>}
+          </VerificationIssues>}
+          {verificationHistory.length > 1 && <small>Сохранено проверок в истории: {verificationHistory.length}</small>}
+        </VerificationBox>}
         {canManageAccess && <AccessSection>
           <PanelTitle>Доступ сотрудников</PanelTitle>
           <Hint>Можно разрешить просмотр, полное редактирование или только изменение формул. Для каждого сотрудника выбираются доступные листы.</Hint>
@@ -1471,6 +1558,23 @@ const AiSuggestionHeader = styled.label`
   input{margin:2px 0 0;accent-color:#078b94;flex:0 0 auto}
 `;
 const AiWarning = styled.div`padding:7px;border-radius:7px;background:#fff8e7;color:#815d16;line-height:1.35;`;
+const VerificationBox = styled.div<{ $status: "passed" | "warning" | "failed" }>`
+  display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:9px;font-size:12px;
+  border:1px solid ${({ $status }) => $status === "passed" ? "#a9dfc0" : $status === "warning" ? "#efd189" : "#efb1b1"};
+  background:${({ $status }) => $status === "passed" ? "#f0fbf5" : $status === "warning" ? "#fff9eb" : "#fff3f3"};
+  color:#354052;
+  >small{color:#738094}
+`;
+const VerificationValues = styled.div`
+  display:flex;flex-direction:column;gap:4px;
+  span{display:flex;flex-direction:column;gap:2px;padding:6px;border-radius:6px;background:rgba(255,255,255,.75)}
+  small{color:#667085;overflow-wrap:anywhere}
+`;
+const VerificationIssues = styled.div`
+  display:flex;flex-direction:column;gap:4px;max-height:180px;overflow:auto;
+  span{padding:6px;border-radius:6px;background:rgba(255,255,255,.75);line-height:1.35;overflow-wrap:anywhere}
+  small{color:#738094}
+`;
 const Label = styled.label`font-size:13px; color:#5f697b; margin-bottom:-4px;`;
 const TwoColumns = styled.div`display:grid; grid-template-columns:1fr; gap:10px; >div{display:flex; flex-direction:column; gap:6px;}`;
 const BindingList = styled.div`display:flex; flex-direction:column; gap:6px; margin-top:4px; max-height:180px; overflow:auto;`;
