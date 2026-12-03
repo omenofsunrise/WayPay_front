@@ -21,6 +21,8 @@ import type {
   CalcAccessLevel,
   CalcFormulaAnalysis,
   CalcFormulaAnalysisRequest,
+  CalcWorkbookCellUpdate,
+  CalcWorkbookRecalculation,
 } from "../../api/types/calc";
 import type { Employee } from "../../api/types/employee";
 import type { InvestorReportCellField } from "../../api/types/investor";
@@ -57,6 +59,18 @@ type InvestorReportBinding = {
   column: number;
 };
 
+type SourceWorkbook = {
+  fileName: string;
+  contentBase64: string;
+  importedAt: string;
+  recalculatedAt?: string;
+  engine?: string;
+  formulaCount?: number;
+  errorCount?: number;
+  externalLinkCount?: number;
+  warnings?: string[];
+};
+
 const investorReportFieldLabels: Record<InvestorReportCellField, string> = {
   investment: "Инвестиции",
   balance: "Касса",
@@ -72,16 +86,18 @@ const investorReportBindingKey = ({ targetType, targetId, field }: InvestorRepor
   `${targetType}-${targetId}-${field}`;
 
 type CalcDocument = {
-  version: 3 | 4;
+  version: 3 | 4 | 5;
   sheets: Sheet[];
   bindings: MetricBinding[];
   accessRules: CalcSheetAccessRule[];
   investorCalculations: InvestorCalculation[];
   investorReportBindings: InvestorReportBinding[];
   verificationHistory: WorkbookVerificationRun[];
+  sourceWorkbook?: SourceWorkbook;
 };
 
-const MAX_DOCUMENT_BYTES = 10_000_000;
+const MAX_DOCUMENT_BYTES = 25_000_000;
+const MAX_SOURCE_WORKBOOK_BYTES = 8 * 1024 * 1024;
 
 const requestErrorMessage = (error: unknown, fallback: string) => {
   if (typeof error === "object" && error !== null && "response" in error) {
@@ -143,7 +159,7 @@ const parseDocument = (content: string): CalcDocument => {
   if (!Array.isArray(parsed?.sheets)) throw new Error("Некорректное содержимое книги");
   const sheets: Sheet[] = parsed.sheets.length ? parsed.sheets : emptySheets();
   return {
-    version: parsed.version === 4 ? 4 : 3,
+    version: parsed.version === 5 ? 5 : parsed.version === 4 ? 4 : 3,
     sheets,
     bindings: Array.isArray(parsed.bindings) ? bindingsForSheets(parsed.bindings, sheets) : [],
     accessRules: Array.isArray(parsed.accessRules) ? parsed.accessRules : [],
@@ -156,7 +172,44 @@ const parseDocument = (content: string): CalcDocument => {
     verificationHistory: Array.isArray(parsed.verificationHistory)
       ? parsed.verificationHistory.slice(0, 20)
       : [],
+    sourceWorkbook: parsed.sourceWorkbook && typeof parsed.sourceWorkbook.fileName === "string" &&
+      typeof parsed.sourceWorkbook.contentBase64 === "string"
+      ? parsed.sourceWorkbook as SourceWorkbook
+      : undefined,
   };
+};
+
+const arrayBufferToBase64 = (buffer: ArrayBuffer) => {
+  const bytes = new Uint8Array(buffer);
+  let binary = "";
+  for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+  }
+  return btoa(binary);
+};
+
+const base64ToBytes = (value: string) => {
+  const binary = atob(value);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+  return bytes;
+};
+
+const sourceWorkbookFile = (source: SourceWorkbook) => new File(
+  [base64ToBytes(source.contentBase64)],
+  source.fileName.endsWith(".xlsx") ? source.fileName : `${source.fileName}.xlsx`,
+  { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" },
+);
+
+const downloadWorkbookBase64 = (contentBase64: string, fileName: string) => {
+  const url = URL.createObjectURL(new Blob([base64ToBytes(contentBase64)], {
+    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  }));
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = fileName.toLowerCase().endsWith(".xlsx") ? fileName : `${fileName}.xlsx`;
+  anchor.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
 };
 
 const toSparseSheet = (sheet: Sheet): Sheet => {
@@ -476,6 +529,37 @@ const xlsxToSheets = async (buffer: ArrayBuffer): Promise<Sheet[]> => {
   });
 };
 
+const workbookCellUpdates = (sourceSheets: Sheet[]): CalcWorkbookCellUpdate[] =>
+  sourceSheets.flatMap((sheet) => (toSparseSheet(sheet).celldata ?? []).flatMap(({ r, c, v: cell }) => {
+    if (!cell) return [];
+    const formula = typeof cell.f === "string" && cell.f.trim()
+      ? cell.f.trim().replace(/^=/, "")
+      : undefined;
+    const rawValue = cell.v;
+    const value = typeof rawValue === "string" || typeof rawValue === "number" || typeof rawValue === "boolean"
+      ? rawValue
+      : rawValue == null
+        ? null
+        : cell.m == null ? null : String(cell.m);
+    if (!formula && value == null) return [];
+    return [{
+      sheetName: sheet.name,
+      address: XLSX.utils.encode_cell({ r, c }),
+      value: formula ? null : value,
+      ...(formula && { formula }),
+    }];
+  }));
+
+const preserveSheetIds = (nextSheets: Sheet[], previousSheets: Sheet[]): Sheet[] => {
+  const previousByName = new Map(previousSheets.map((sheet) => [sheet.name.toLocaleLowerCase("ru-RU"), sheet]));
+  return nextSheets.map((sheet, index) => {
+    const previous = previousByName.get(sheet.name.toLocaleLowerCase("ru-RU"));
+    return previous?.id
+      ? { ...sheet, id: previous.id, order: previous.order ?? index, status: previous.status }
+      : sheet;
+  });
+};
+
 export default function CalcPage() {
   const workbookRef = useRef<WorkbookInstance>(null);
   const workbookReadyRef = useRef<{ version: number; resolve: () => void } | null>(null);
@@ -524,6 +608,8 @@ export default function CalcPage() {
   const [aiAnalyzing, setAiAnalyzing] = useState(false);
   const [aiOmittedCells, setAiOmittedCells] = useState(0);
   const [verificationHistory, setVerificationHistory] = useState<WorkbookVerificationRun[]>([]);
+  const [sourceWorkbook, setSourceWorkbook] = useState<SourceWorkbook>();
+  const [exactRecalculation, setExactRecalculation] = useState<CalcWorkbookRecalculation>();
 
   const selectedMetric = useMemo(() => metrics.find((x) => x.code === metricCode), [metrics, metricCode]);
   const templateCode = selectedMetric?.code ?? "код_показателя";
@@ -630,13 +716,14 @@ export default function CalcPage() {
   }, [isFullscreen]);
 
   const serialize = (currentSheets: Sheet[] = sheets) => JSON.stringify({
-    version: 4,
+    version: 5,
     sheets: currentSheets.map(toSparseSheet),
     bindings: bindingsForSheets(bindings, currentSheets),
     accessRules,
     investorCalculations,
     investorReportBindings: bindingsForSheets(investorReportBindings, currentSheets),
     verificationHistory: verificationHistory.slice(0, 20),
+    ...(sourceWorkbook && { sourceWorkbook }),
   } satisfies CalcDocument);
 
   const save = async () => {
@@ -647,7 +734,7 @@ export default function CalcPage() {
     setSheets(currentSheets);
     const content = serialize(currentSheets);
     if (new Blob([content]).size > MAX_DOCUMENT_BYTES) {
-      setMessage("Таблица слишком большая для сохранения. Максимальный размер — 10 МБ");
+      setMessage("Таблица слишком большая для сохранения. Максимальный размер — 25 МБ");
       return;
     }
     setBusy(true);
@@ -681,6 +768,15 @@ export default function CalcPage() {
       setInvestorCalculations(document.investorCalculations);
       setInvestorReportBindings(document.investorReportBindings);
       setVerificationHistory(document.verificationHistory);
+      setSourceWorkbook(document.sourceWorkbook);
+      setExactRecalculation(document.sourceWorkbook?.engine ? {
+        workbookBase64: "",
+        engine: document.sourceWorkbook.engine,
+        formulaCount: document.sourceWorkbook.formulaCount ?? 0,
+        errorCount: document.sourceWorkbook.errorCount ?? 0,
+        externalLinkCount: document.sourceWorkbook.externalLinkCount ?? 0,
+        warnings: document.sourceWorkbook.warnings ?? [],
+      } : undefined);
       setAiAnalysis(undefined);
       setSelectedAiSuggestions(new Set());
       setReportTargetId("");
@@ -690,7 +786,7 @@ export default function CalcPage() {
         : result.canEdit ? "Таблица открыта" : "Открыт общий документ — только просмотр");
       await ready;
       if (!signal?.aborted && workbookRef.current && document.bindings.length) {
-        await refreshMetrics(document.bindings, true, result.canEdit, document.investorReportBindings);
+        await refreshMetrics(document.bindings, true, result.canEdit, document.investorReportBindings, document.sourceWorkbook);
       }
     } catch (error) {
       if (signal?.aborted) return;
@@ -717,6 +813,8 @@ export default function CalcPage() {
     setInvestorCalculations([]);
     setInvestorReportBindings([]);
     setVerificationHistory([]);
+    setSourceWorkbook(undefined);
+    setExactRecalculation(undefined);
     setAiAnalysis(undefined);
     setSelectedAiSuggestions(new Set());
     setReportTargetId("");
@@ -770,6 +868,28 @@ export default function CalcPage() {
     return values.length;
   };
 
+  const recalculateExactly = async (currentSheets: Sheet[], source: SourceWorkbook) => {
+    const result = await calcService.recalculateWorkbook(
+      sourceWorkbookFile(source),
+      workbookCellUpdates(currentSheets),
+    );
+    const bytes = base64ToBytes(result.workbookBase64);
+    const recalculatedSheets = preserveSheetIds(await xlsxToSheets(bytes.buffer), currentSheets);
+    const updatedSource: SourceWorkbook = {
+      ...source,
+      contentBase64: result.workbookBase64,
+      recalculatedAt: new Date().toISOString(),
+      engine: result.engine,
+      formulaCount: result.formulaCount,
+      errorCount: result.errorCount,
+      externalLinkCount: result.externalLinkCount,
+      warnings: result.warnings,
+    };
+    setSourceWorkbook(updatedSource);
+    setExactRecalculation(result);
+    return { sheets: recalculatedSheets, source: updatedSource, result };
+  };
+
   const insertMetric = async () => {
     const selection = workbookRef.current?.getSelection()?.[0];
     const activeSheet = workbookRef.current?.getSheet();
@@ -812,6 +932,7 @@ export default function CalcPage() {
     automatic = false,
     editable = canEdit,
     reportItems: InvestorReportBinding[] = investorReportBindings,
+    source: SourceWorkbook | undefined = sourceWorkbook,
   ) => {
     if (!items.length) return;
     const workbook = workbookRef.current;
@@ -854,7 +975,21 @@ export default function CalcPage() {
         }
       }
       setBindings(updatedBindings);
-      const currentSheets = workbookRef.current?.getAllSheets() ?? sheets;
+      let currentSheets = workbookRef.current?.getAllSheets() ?? sheets;
+      let exactText = source ? "Точный серверный пересчёт не выполнен" : "Исходный XLSX не сохранён — используется браузерный пересчёт";
+      if (source) {
+        try {
+          const exact = await recalculateExactly(currentSheets, source);
+          currentSheets = exact.sheets;
+          exactText = exact.result.errorCount > 0
+            ? `LibreOffice пересчитал книгу, формульных ошибок: ${exact.result.errorCount}`
+            : `Точный пересчёт выполнен через ${exact.result.engine}`;
+          void replaceWorkbook(currentSheets);
+        } catch (error) {
+          setExactRecalculation(undefined);
+          exactText = requestErrorMessage(error, "Точный серверный пересчёт недоступен");
+        }
+      }
       setSheets(currentSheets);
       const verification = verifyWorkbook(
         currentSheets,
@@ -879,8 +1014,8 @@ export default function CalcPage() {
           ? `Расчёт выполнен с предупреждениями: ${verification.warningCount}`
           : `Расчёт не прошёл проверку: ошибок ${verification.errorCount}`;
       setMessage(automatic
-        ? `${editable ? "Таблица открыта" : "Открыт общий документ — только просмотр"}. Показатели обновлены: ${availableBindings.length}. ${verificationText}`
-        : `Обновлено показателей: ${availableBindings.length}. ${verificationText}`);
+        ? `${editable ? "Таблица открыта" : "Открыт общий документ — только просмотр"}. Показатели обновлены: ${availableBindings.length}. ${exactText}. ${verificationText}`
+        : `Обновлено показателей: ${availableBindings.length}. ${exactText}. ${verificationText}`);
     } catch (error) {
       setMessage(requestErrorMessage(error, automatic
         ? "Таблица открыта, но показатели WayPay обновить не удалось"
@@ -917,6 +1052,46 @@ export default function CalcPage() {
       : verification.status === "warning"
         ? `Расчёт выполнен с предупреждениями: ${verification.warningCount}`
         : `Расчёт не прошёл проверку: ошибок ${verification.errorCount}`);
+  };
+
+  const runExactRecalculation = async () => {
+    if (!sourceWorkbook) {
+      setMessage("Для точного пересчёта сначала импортируйте исходный файл .xlsx");
+      return;
+    }
+    setBusy(true);
+    setMessage("LibreOffice пересчитывает исходную Excel-книгу…");
+    try {
+      const currentSheets = workbookRef.current?.getAllSheets() ?? sheets;
+      const exact = await recalculateExactly(currentSheets, sourceWorkbook);
+      setSheets(exact.sheets);
+      void replaceWorkbook(exact.sheets);
+      const verification = verifyWorkbook(
+        exact.sheets,
+        bindings.map((binding) => ({
+          sheetId: binding.sheetId,
+          row: binding.row,
+          column: binding.column,
+          label: binding.label,
+          mode: binding.mode,
+        })),
+        bindingsForSheets(investorReportBindings, exact.sheets).map((binding) => ({
+          sheetId: binding.sheetId,
+          row: binding.row,
+          column: binding.column,
+          label: investorReportFieldLabels[binding.field],
+        })),
+      );
+      setVerificationHistory((history) => [verification, ...history].slice(0, 20));
+      setMessage(exact.result.errorCount > 0
+        ? `Книга пересчитана через ${exact.result.engine}, но остались формульные ошибки: ${exact.result.errorCount}`
+        : `Точный пересчёт завершён: ${exact.result.formulaCount} формул, ошибок нет. Нажмите «Сохранить»`);
+    } catch (error) {
+      setExactRecalculation(undefined);
+      setMessage(requestErrorMessage(error, "Не удалось выполнить точный пересчёт Excel"));
+    } finally {
+      setBusy(false);
+    }
   };
 
   const analyzeWithAi = async () => {
@@ -1036,7 +1211,24 @@ export default function CalcPage() {
     return next;
   });
 
-  const exportXlsx = () => {
+  const exportXlsx = async () => {
+    if (sourceWorkbook) {
+      setBusy(true);
+      setMessage("Пересчитываем исходный Excel перед экспортом…");
+      try {
+        const currentSheets = workbookRef.current?.getAllSheets() ?? sheets;
+        const exact = await recalculateExactly(currentSheets, sourceWorkbook);
+        setSheets(exact.sheets);
+        void replaceWorkbook(exact.sheets);
+        downloadWorkbookBase64(exact.result.workbookBase64, sourceWorkbook.fileName);
+        setMessage(`Excel пересчитан через ${exact.result.engine} и сохранён без замены исходной структуры`);
+        return;
+      } catch (error) {
+        setMessage(`${requestErrorMessage(error, "Точный экспорт недоступен")}. Создан совместимый резервный экспорт`);
+      } finally {
+        setBusy(false);
+      }
+    }
     const book = XLSX.utils.book_new();
     (workbookRef.current?.getAllSheets() ?? sheets).forEach((sheet) =>
       XLSX.utils.book_append_sheet(book, sheetToXlsx(sheet), sheet.name.slice(0, 31))
@@ -1046,10 +1238,24 @@ export default function CalcPage() {
 
   const importXlsx = async (file?: File) => {
     if (!file) return;
+    if (!file.name.toLowerCase().endsWith(".xlsx")) {
+      setMessage("Для совместимого и безопасного пересчёта загрузите файл .xlsx без макросов");
+      return;
+    }
+    if (file.size > MAX_SOURCE_WORKBOOK_BYTES) {
+      setMessage("Excel-файл больше 8 МБ. Уменьшите книгу или удалите лишние изображения");
+      return;
+    }
     setBusy(true);
     setMessage("Импортируем Excel…");
     try {
-      const next = await xlsxToSheets(await file.arrayBuffer());
+      const buffer = await file.arrayBuffer();
+      const storedSource: SourceWorkbook = {
+        fileName: file.name,
+        contentBase64: arrayBufferToBase64(buffer),
+        importedAt: new Date().toISOString(),
+      };
+      const next = await xlsxToSheets(buffer);
       const importedCells = next.reduce((total, sheet) => total +
         (sheet.data ?? []).reduce((sheetTotal, row) => sheetTotal +
           (row ?? []).filter(Boolean).length, 0), 0);
@@ -1066,6 +1272,8 @@ export default function CalcPage() {
       setBindings(detection.bindings);
       setInvestorReportBindings([]);
       setVerificationHistory([]);
+      setSourceWorkbook(storedSource);
+      setExactRecalculation(undefined);
       setAiAnalysis(undefined);
       setSelectedAiSuggestions(new Set());
       setReportTargetId("");
@@ -1078,7 +1286,7 @@ export default function CalcPage() {
       setMessage(details);
       await ready;
       if (detection.bindings.length && !detection.unknown.length && !detection.issues.length) {
-        await refreshMetrics(detection.bindings, true, true);
+        await refreshMetrics(detection.bindings, true, true, [], storedSource);
       }
     } catch (error) {
       const details = error instanceof Error ? error.message : "неизвестная ошибка";
@@ -1187,11 +1395,11 @@ export default function CalcPage() {
       <Actions>
         <Button onClick={createNew} disabled={busy}>Новая</Button>
         <Button onClick={() => fileRef.current?.click()} disabled={busy}>Импорт XLSX</Button>
-        <Button onClick={exportXlsx} disabled={openingSheet}>Экспорт XLSX</Button>
+        <Button onClick={() => void exportXlsx()} disabled={busy}>Экспорт XLSX</Button>
         <Button onClick={() => setIsFullscreen((value) => !value)}>{isFullscreen ? "Выйти из полного экрана" : "На весь экран"}</Button>
         <DangerButton onClick={deleteSheet} disabled={busy || !currentId || !canManageAccess}>Удалить</DangerButton>
         <PrimaryButton onClick={save} disabled={busy || !canEdit}>{busy ? "Подождите…" : "Сохранить"}</PrimaryButton>
-        <input ref={fileRef} hidden type="file" accept=".xlsx,.xls" onChange={(e) => {
+        <input ref={fileRef} hidden type="file" accept=".xlsx" onChange={(e) => {
           const file = e.currentTarget.files?.[0];
           e.currentTarget.value = "";
           void importXlsx(file);
@@ -1369,7 +1577,19 @@ export default function CalcPage() {
         />
         <PrimaryButton onClick={insertMetric} disabled={busy || !canEdit}>{insertMode === "series" ? "Сформировать отчёт" : "Вставить в ячейку"}</PrimaryButton>
         <Button onClick={() => void refreshMetrics()} disabled={busy || !bindings.length}>Обновить все ({bindings.length})</Button>
+        <Button onClick={() => void runExactRecalculation()} disabled={busy || !sourceWorkbook}>Точный пересчёт XLSX</Button>
         <Button onClick={runVerification} disabled={busy}>Проверить расчёт</Button>
+        {sourceWorkbook && <ExactEngineBox $hasErrors={(exactRecalculation?.errorCount ?? sourceWorkbook.errorCount ?? 0) > 0}>
+          <strong>{exactRecalculation?.engine ?? sourceWorkbook.engine ?? "Исходный XLSX сохранён"}</strong>
+          <small>{sourceWorkbook.recalculatedAt
+            ? `Последний точный пересчёт: ${new Date(sourceWorkbook.recalculatedAt).toLocaleString("ru-RU")}`
+            : "Нажмите «Точный пересчёт XLSX», чтобы проверить сложные формулы"}</small>
+          {(exactRecalculation || sourceWorkbook.engine) && <small>
+            Формул {exactRecalculation?.formulaCount ?? sourceWorkbook.formulaCount ?? 0} · ошибок {exactRecalculation?.errorCount ?? sourceWorkbook.errorCount ?? 0} · внешних ссылок {exactRecalculation?.externalLinkCount ?? sourceWorkbook.externalLinkCount ?? 0}
+          </small>}
+          {(exactRecalculation?.warnings ?? sourceWorkbook.warnings ?? []).map((warning, index) =>
+            <small key={index}>{warning}</small>)}
+        </ExactEngineBox>}
         {latestVerification && <VerificationBox $status={latestVerification.status}>
           <strong>{latestVerification.status === "passed"
             ? "Расчёт проверен"
@@ -1564,6 +1784,12 @@ const VerificationBox = styled.div<{ $status: "passed" | "warning" | "failed" }>
   background:${({ $status }) => $status === "passed" ? "#f0fbf5" : $status === "warning" ? "#fff9eb" : "#fff3f3"};
   color:#354052;
   >small{color:#738094}
+`;
+const ExactEngineBox = styled.div<{ $hasErrors: boolean }>`
+  display:flex;flex-direction:column;gap:4px;padding:9px 10px;border-radius:8px;
+  border:1px solid ${({ $hasErrors }) => $hasErrors ? "#efb1b1" : "#b9dfe1"};
+  background:${({ $hasErrors }) => $hasErrors ? "#fff3f3" : "#f2fbfb"};font-size:12px;color:#354052;
+  small{color:#667085;line-height:1.35}
 `;
 const VerificationValues = styled.div`
   display:flex;flex-direction:column;gap:4px;

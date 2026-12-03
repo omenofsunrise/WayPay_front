@@ -153,3 +153,19 @@ export type CalcFormulaAnalysis = {
   reportBindings: CalcFormulaReportSuggestion[];
   warnings: string[];
 };
+
+export type CalcWorkbookCellUpdate = {
+  sheetName: string;
+  address: string;
+  value: string | number | boolean | null;
+  formula?: string;
+};
+
+export type CalcWorkbookRecalculation = {
+  workbookBase64: string;
+  engine: string;
+  formulaCount: number;
+  errorCount: number;
+  externalLinkCount: number;
+  warnings: string[];
+};

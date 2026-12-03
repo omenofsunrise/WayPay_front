@@ -11,6 +11,8 @@ import type {
   CalcInvestorReport,
   CalcFormulaAnalysis,
   CalcFormulaAnalysisRequest,
+  CalcWorkbookCellUpdate,
+  CalcWorkbookRecalculation,
   SaveCalcSheetRequest,
 } from "../types/calc";
 
@@ -52,6 +54,14 @@ const calcService = {
       // Анализ большой Excel-книги нейросетью занимает заметно дольше
       // стандартного десятисекундного таймаута API-клиента.
       timeout: 260_000,
+    })).data;
+  },
+  async recalculateWorkbook(file: File, cells: CalcWorkbookCellUpdate[]): Promise<CalcWorkbookRecalculation> {
+    const form = new FormData();
+    form.append("file", file);
+    form.append("cells", JSON.stringify(cells));
+    return (await apiClient.post<CalcWorkbookRecalculation>("/calc/recalculate-workbook", form, {
+      timeout: 180_000,
     })).data;
   },
 };
