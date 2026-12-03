@@ -1155,8 +1155,8 @@ export default function CalcPage() {
         groupBy: suggestion.groupBy,
         rowCount: 1,
         source: "ai",
-        ...(from && { from }),
-        ...(to && { to }),
+        ...((suggestion.from ?? from) && { from: suggestion.from ?? from }),
+        ...((suggestion.to ?? to) && { to: suggestion.to ?? to }),
         ...(poolId && { poolId: Number(poolId) }),
         ...(investorId && { investorId: Number(investorId) }),
       };
@@ -1492,7 +1492,9 @@ export default function CalcPage() {
                   <span><b>{metric?.name ?? suggestion.code}</b> · {sheet?.name ?? suggestion.sheetId}!
                     {XLSX.utils.encode_cell({ r: suggestion.row, c: suggestion.column })}</span>
                 </AiSuggestionHeader>
-                <small>{cleanAiReason(suggestion.reason, suggestion.row, suggestion.column)} · {suggestion.confidence === "high" ? "высокая уверенность" : "нужно проверить"}</small>
+                <small>{cleanAiReason(suggestion.reason, suggestion.row, suggestion.column)}
+                  {suggestion.from && suggestion.to ? ` · период ${suggestion.from} — ${suggestion.to}` : ""}
+                  {` · ${suggestion.confidence === "high" ? "высокая уверенность" : "нужно проверить"}`}</small>
               </AiSuggestion>;
             })}
           </>}

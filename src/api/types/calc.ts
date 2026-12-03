@@ -136,6 +136,8 @@ export type CalcFormulaMetricSuggestion = {
   groupBy: "day" | "month";
   confidence: "high" | "medium";
   reason: string;
+  from?: string;
+  to?: string;
 };
 
 export type CalcFormulaReportSuggestion = {
