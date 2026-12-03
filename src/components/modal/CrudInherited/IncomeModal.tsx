@@ -142,6 +142,7 @@ const IncomeModal: React.FC<IncomeModalProps> = ({
     companyShare: number,
   ): number | undefined => {
     if (!entity) return undefined;
+    if (entity.isCompany) return entity.currentIncome;
 
     const safeCompanyShare = Math.max(0, Math.min(100, companyShare));
     const investorShare = 100 - safeCompanyShare;
