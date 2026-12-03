@@ -195,6 +195,12 @@ const cleanAiReason = (reason: string, row: number, column: number) => {
   return reason.replace(new RegExp(`^${address.replace(/[$]/g, "\\$")}\\s*[-—–:·]?\\s*`, "i"), "").trim();
 };
 
+const aiMetricSuggestionKey = (suggestion: CalcFormulaAnalysis["metricBindings"][number]) =>
+  `metric:${suggestion.code}:${suggestion.sheetId}:${suggestion.row}:${suggestion.column}`;
+
+const aiReportSuggestionKey = (suggestion: CalcFormulaAnalysis["reportBindings"][number]) =>
+  `report:${suggestion.field}:${suggestion.sheetId}:${suggestion.row}:${suggestion.column}`;
+
 const workbookForAi = (sourceSheets: Sheet[]): { request: CalcFormulaAnalysisRequest; omitted: number } => {
   const prepared = sourceSheets.slice(0, 12).map((sheet, sheetIndex) => {
     const sparse = toSparseSheet(sheet);
@@ -506,6 +512,7 @@ export default function CalcPage() {
   const [working, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [aiAnalysis, setAiAnalysis] = useState<CalcFormulaAnalysis>();
+  const [selectedAiSuggestions, setSelectedAiSuggestions] = useState<Set<string>>(new Set());
   const [aiAnalyzing, setAiAnalyzing] = useState(false);
   const [aiOmittedCells, setAiOmittedCells] = useState(0);
 
@@ -589,6 +596,13 @@ export default function CalcPage() {
   }, []);
 
   useEffect(() => {
+    // Результат ИИ относится к конкретному периоду и выбранным объектам.
+    // После смены фильтра старые координаты нельзя применять как актуальные.
+    setAiAnalysis(undefined);
+    setSelectedAiSuggestions(new Set());
+  }, [from, to, poolId, investorId, reportTargetId, reportTargetType]);
+
+  useEffect(() => {
     const resizeWorkbook = () => window.dispatchEvent(new Event("resize"));
     const frame = window.requestAnimationFrame(resizeWorkbook);
     const timer = window.setTimeout(resizeWorkbook, 120);
@@ -656,6 +670,7 @@ export default function CalcPage() {
       setInvestorCalculations(document.investorCalculations);
       setInvestorReportBindings(document.investorReportBindings);
       setAiAnalysis(undefined);
+      setSelectedAiSuggestions(new Set());
       setReportTargetId("");
       const ready = replaceWorkbook(document.sheets);
       setMessage(document.bindings.length
@@ -690,6 +705,7 @@ export default function CalcPage() {
     setInvestorCalculations([]);
     setInvestorReportBindings([]);
     setAiAnalysis(undefined);
+    setSelectedAiSuggestions(new Set());
     setReportTargetId("");
     setCalculationFields({});
     setCalculationName("");
@@ -849,14 +865,27 @@ export default function CalcPage() {
     }
     setAiAnalyzing(true);
     setAiAnalysis(undefined);
+    setSelectedAiSuggestions(new Set());
     setAiOmittedCells(prepared.omitted);
     setMessage("Нейросеть анализирует формулы и структуру Excel…");
     try {
+      const selectedPool = metricOptions.pools.find((item) => item.id.toString() === poolId);
+      const selectedInvestor = metricOptions.investors.find((item) => item.id.toString() === investorId);
       const result = await calcService.analyzeTemplate({
         ...prepared.request,
+        metricContext: {
+          ...(from && { from }),
+          ...(to && { to }),
+          ...(selectedPool && { poolId: selectedPool.id, poolName: selectedPool.name }),
+          ...(selectedInvestor && { investorId: selectedInvestor.id, investorName: selectedInvestor.name }),
+        },
         ...(aiReportTarget && { reportTarget: aiReportTarget }),
       });
       setAiAnalysis(result);
+      setSelectedAiSuggestions(new Set([
+        ...result.metricBindings.filter((item) => item.confidence === "high").map(aiMetricSuggestionKey),
+        ...result.reportBindings.filter((item) => item.confidence === "high").map(aiReportSuggestionKey),
+      ]));
       setMessage(`ИИ-анализ завершён: найдено привязок ${result.metricBindings.length + result.reportBindings.length}`);
     } catch (error) {
       setMessage(requestErrorMessage(error, "Не удалось проанализировать Excel через нейросеть"));
@@ -869,7 +898,9 @@ export default function CalcPage() {
     if (!aiAnalysis || !canEdit) return;
     const nextMetricBindings = [...bindings];
     let skippedMetrics = 0;
-    aiAnalysis.metricBindings.forEach((suggestion) => {
+    const selectedMetrics = aiAnalysis.metricBindings.filter((suggestion) =>
+      selectedAiSuggestions.has(aiMetricSuggestionKey(suggestion)));
+    selectedMetrics.forEach((suggestion) => {
       const metric = metrics.find((item) => item.code === suggestion.code);
       if (!metric || (metric.requiresInvestor && !investorId)) {
         skippedMetrics += 1;
@@ -896,7 +927,9 @@ export default function CalcPage() {
       else nextMetricBindings.push(binding);
     });
 
-    const reportSuggestionsToApply = canManageAccess && aiReportTarget ? aiAnalysis.reportBindings : [];
+    const selectedReports = aiAnalysis.reportBindings.filter((suggestion) =>
+      selectedAiSuggestions.has(aiReportSuggestionKey(suggestion)));
+    const reportSuggestionsToApply = canManageAccess && aiReportTarget ? selectedReports : [];
     const appliedReports = reportSuggestionsToApply.length;
     if (appliedReports > 0) {
       setInvestorReportBindings((old) => {
@@ -920,15 +953,24 @@ export default function CalcPage() {
     }
 
     setBindings(nextMetricBindings);
-    if (aiAnalysis.metricBindings.length - skippedMetrics > 0) {
+    if (selectedMetrics.length - skippedMetrics > 0) {
       await refreshMetrics(nextMetricBindings, false, true);
     }
     const reportNote = aiAnalysis.reportBindings.length > 0 && !aiReportTarget
       ? " Выберите инвестора или пул и запустите анализ ещё раз, чтобы найти именно его итоговые ячейки."
       : appliedReports ? ` Привязано итогов к отчёту: ${appliedReports}.` : "";
+    const notSelected = aiAnalysis.metricBindings.length + aiAnalysis.reportBindings.length - selectedAiSuggestions.size;
     const metricNote = skippedMetrics ? ` Пропущено показателей: ${skippedMetrics} — выберите нужного инвестора.` : "";
-    setMessage(`ИИ-настройка применена. Нажмите «Сохранить».${reportNote}${metricNote}`);
+    const selectionNote = notSelected > 0 ? ` Не применено сомнительных или отключённых привязок: ${notSelected}.` : "";
+    setMessage(`ИИ-настройка применена. Нажмите «Сохранить».${reportNote}${metricNote}${selectionNote}`);
   };
+
+  const toggleAiSuggestion = (key: string) => setSelectedAiSuggestions((current) => {
+    const next = new Set(current);
+    if (next.has(key)) next.delete(key);
+    else next.add(key);
+    return next;
+  });
 
   const exportXlsx = () => {
     const book = XLSX.utils.book_new();
@@ -960,6 +1002,7 @@ export default function CalcPage() {
       setBindings(detection.bindings);
       setInvestorReportBindings([]);
       setAiAnalysis(undefined);
+      setSelectedAiSuggestions(new Set());
       setReportTargetId("");
       const details = [
         `Excel импортирован: ${next.length} листов, ${importedCells} заполненных ячеек`,
@@ -1169,9 +1212,13 @@ export default function CalcPage() {
             {aiAnalysis.metricBindings.map((suggestion, index) => {
               const metric = metrics.find((item) => item.code === suggestion.code);
               const sheet = sheets.find((item) => item.id === suggestion.sheetId);
+              const key = aiMetricSuggestionKey(suggestion);
               return <AiSuggestion key={`metric-${index}`}>
-                <span><b>{metric?.name ?? suggestion.code}</b> · {sheet?.name ?? suggestion.sheetId}!
-                  {XLSX.utils.encode_cell({ r: suggestion.row, c: suggestion.column })}</span>
+                <AiSuggestionHeader>
+                  <input type="checkbox" checked={selectedAiSuggestions.has(key)} onChange={() => toggleAiSuggestion(key)} />
+                  <span><b>{metric?.name ?? suggestion.code}</b> · {sheet?.name ?? suggestion.sheetId}!
+                    {XLSX.utils.encode_cell({ r: suggestion.row, c: suggestion.column })}</span>
+                </AiSuggestionHeader>
                 <small>{cleanAiReason(suggestion.reason, suggestion.row, suggestion.column)} · {suggestion.confidence === "high" ? "высокая уверенность" : "нужно проверить"}</small>
               </AiSuggestion>;
             })}
@@ -1180,9 +1227,13 @@ export default function CalcPage() {
             <AiGroupTitle>Результаты отчёта</AiGroupTitle>
             {aiAnalysis.reportBindings.map((suggestion, index) => {
               const sheet = sheets.find((item) => item.id === suggestion.sheetId);
+              const key = aiReportSuggestionKey(suggestion);
               return <AiSuggestion key={`report-${index}`}>
-                <span><b>{investorReportFieldLabels[suggestion.field]}</b> · {sheet?.name ?? suggestion.sheetId}!
-                  {XLSX.utils.encode_cell({ r: suggestion.row, c: suggestion.column })}</span>
+                <AiSuggestionHeader>
+                  <input type="checkbox" checked={selectedAiSuggestions.has(key)} onChange={() => toggleAiSuggestion(key)} />
+                  <span><b>{investorReportFieldLabels[suggestion.field]}</b> · {sheet?.name ?? suggestion.sheetId}!
+                    {XLSX.utils.encode_cell({ r: suggestion.row, c: suggestion.column })}</span>
+                </AiSuggestionHeader>
                 <small>{cleanAiReason(suggestion.reason, suggestion.row, suggestion.column)} · {suggestion.confidence === "high" ? "высокая уверенность" : "нужно проверить"}</small>
               </AiSuggestion>;
             })}
@@ -1191,8 +1242,9 @@ export default function CalcPage() {
           {aiAnalysis.warnings.map((warning, index) => <AiWarning key={index}>{warning}</AiWarning>)}
           {!aiAnalysis.metricBindings.length && !aiAnalysis.reportBindings.length &&
             <AiWarning>Надёжные привязки не найдены. Формулы можно настроить вручную.</AiWarning>}
-          <Button onClick={() => void applyAiAnalysis()} disabled={busy || !canEdit}>
-            Применить найденные привязки
+          <Hint>Привязки с высокой уверенностью выбраны автоматически. Сомнительные включайте только после проверки ячейки.</Hint>
+          <Button onClick={() => void applyAiAnalysis()} disabled={busy || !canEdit || !selectedAiSuggestions.size}>
+            Применить выбранные привязки ({selectedAiSuggestions.size})
           </Button>
         </AiAnalysisBox>}
         <Label>Показатель</Label>
@@ -1413,6 +1465,10 @@ const AiSuggestion = styled.div`
   display:flex;flex-direction:column;gap:2px;padding:7px;background:#fff;border-radius:7px;
   border:1px solid #dcebed;overflow-wrap:anywhere;
   small{color:#738094;line-height:1.35}
+`;
+const AiSuggestionHeader = styled.label`
+  display:flex;align-items:flex-start;gap:7px;cursor:pointer;
+  input{margin:2px 0 0;accent-color:#078b94;flex:0 0 auto}
 `;
 const AiWarning = styled.div`padding:7px;border-radius:7px;background:#fff8e7;color:#815d16;line-height:1.35;`;
 const Label = styled.label`font-size:13px; color:#5f697b; margin-bottom:-4px;`;
