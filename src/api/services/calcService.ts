@@ -51,7 +51,7 @@ const calcService = {
     return (await apiClient.post<CalcFormulaAnalysis>("/calc/analyze-template", request, {
       // Анализ большой Excel-книги нейросетью занимает заметно дольше
       // стандартного десятисекундного таймаута API-клиента.
-      timeout: 130_000,
+      timeout: 260_000,
     })).data;
   },
 };

@@ -171,7 +171,11 @@ const toSparseSheet = (sheet: Sheet): Sheet => {
   };
 };
 
-const AI_CELL_LIMIT = 3_000;
+// Крупные финансовые модели содержат тысячи формул. При прежнем лимите 3000
+// формулы вытесняли подписи и исходные значения, поэтому ИИ видел расчёты без
+// контекста. 12 000 значимых ячеек покрывают большие рабочие книги, не включая
+// пустые оформленные области листа.
+const AI_CELL_LIMIT = 12_000;
 
 const aiCellText = (value: unknown) => {
   if (value == null) return undefined;
@@ -184,6 +188,11 @@ const aiCellText = (value: unknown) => {
   } catch {
     return undefined;
   }
+};
+
+const cleanAiReason = (reason: string, row: number, column: number) => {
+  const address = XLSX.utils.encode_cell({ r: row, c: column });
+  return reason.replace(new RegExp(`^${address.replace(/[$]/g, "\\$")}\\s*[-—–:·]?\\s*`, "i"), "").trim();
 };
 
 const workbookForAi = (sourceSheets: Sheet[]): { request: CalcFormulaAnalysisRequest; omitted: number } => {
@@ -203,17 +212,18 @@ const workbookForAi = (sourceSheets: Sheet[]): { request: CalcFormulaAnalysisReq
       priorities.set(key, Math.min(priority, priorities.get(key) ?? priority));
     };
 
-    // Формулы и подписи вокруг них важнее длинных рядов однотипных чисел.
+    // Подписи важнее повторяющихся формул: именно они объясняют назначение
+    // строк и столбцов. Затем сохраняем все формулы и окружающий их контекст.
+    allCells.filter((cell) => cell.value && /[A-Za-zА-Яа-яЁё]/.test(cell.value))
+      .forEach((cell) => prioritize(cell, 0));
     allCells.filter((cell) => cell.formula).forEach((cell) => {
-      prioritize(cell, 0);
+      prioritize(cell, 1);
       for (let row = Math.max(0, cell.row - 2); row <= cell.row + 2; row += 1) {
         for (let column = Math.max(0, cell.column - 2); column <= cell.column + 2; column += 1) {
-          prioritize(byCoordinate.get(`${row}:${column}`), 1);
+          prioritize(byCoordinate.get(`${row}:${column}`), 2);
         }
       }
     });
-    allCells.filter((cell) => cell.value && /[A-Za-zА-Яа-яЁё]/.test(cell.value))
-      .forEach((cell) => prioritize(cell, 2));
     allCells.forEach((cell) => prioritize(cell, 3));
 
     const maxRow = allCells.reduce((value, cell) => Math.max(value, cell.row + 1), 1);
@@ -504,6 +514,21 @@ export default function CalcPage() {
   const busy = working || openingSheet || savedSheetsStatus === "loading" || aiAnalyzing;
   const workbookSheets = useMemo(() => sheets.map(toSparseSheet), [sheets]);
   const reportTargets = reportTargetType === "investor" ? metricOptions.investors : metricOptions.pools;
+  const aiReportTarget = useMemo(() => {
+    if (reportTargetId) {
+      const target = reportTargets.find((item) => item.id.toString() === reportTargetId);
+      return target ? { type: reportTargetType, id: target.id, name: target.name } : undefined;
+    }
+    if (investorId) {
+      const target = metricOptions.investors.find((item) => item.id.toString() === investorId);
+      return target ? { type: "investor" as const, id: target.id, name: target.name } : undefined;
+    }
+    if (poolId) {
+      const target = metricOptions.pools.find((item) => item.id.toString() === poolId);
+      return target ? { type: "pool" as const, id: target.id, name: target.name } : undefined;
+    }
+    return undefined;
+  }, [investorId, metricOptions.investors, metricOptions.pools, poolId, reportTargetId, reportTargetType, reportTargets]);
   const activeReportBindings = bindingsForSheets(investorReportBindings, sheets);
   const calculatedInvestors = useMemo(
     () => calculateInvestors(sheets, investorCalculations),
@@ -827,7 +852,10 @@ export default function CalcPage() {
     setAiOmittedCells(prepared.omitted);
     setMessage("Нейросеть анализирует формулы и структуру Excel…");
     try {
-      const result = await calcService.analyzeTemplate(prepared.request);
+      const result = await calcService.analyzeTemplate({
+        ...prepared.request,
+        ...(aiReportTarget && { reportTarget: aiReportTarget }),
+      });
       setAiAnalysis(result);
       setMessage(`ИИ-анализ завершён: найдено привязок ${result.metricBindings.length + result.reportBindings.length}`);
     } catch (error) {
@@ -868,15 +896,15 @@ export default function CalcPage() {
       else nextMetricBindings.push(binding);
     });
 
-    const reportSuggestionsToApply = canManageAccess && reportTargetId ? aiAnalysis.reportBindings : [];
+    const reportSuggestionsToApply = canManageAccess && aiReportTarget ? aiAnalysis.reportBindings : [];
     const appliedReports = reportSuggestionsToApply.length;
     if (appliedReports > 0) {
       setInvestorReportBindings((old) => {
         const next = [...old];
         reportSuggestionsToApply.forEach((suggestion) => {
           const binding: InvestorReportBinding = {
-            targetType: reportTargetType,
-            targetId: Number(reportTargetId),
+            targetType: aiReportTarget!.type,
+            targetId: aiReportTarget!.id,
             field: suggestion.field,
             sheetId: suggestion.sheetId,
             row: suggestion.row,
@@ -895,8 +923,8 @@ export default function CalcPage() {
     if (aiAnalysis.metricBindings.length - skippedMetrics > 0) {
       await refreshMetrics(nextMetricBindings, false, true);
     }
-    const reportNote = aiAnalysis.reportBindings.length > 0 && !reportTargetId
-      ? " Выберите инвестора или пул и примените анализ ещё раз, чтобы связать итоговые ячейки."
+    const reportNote = aiAnalysis.reportBindings.length > 0 && !aiReportTarget
+      ? " Выберите инвестора или пул и запустите анализ ещё раз, чтобы найти именно его итоговые ячейки."
       : appliedReports ? ` Привязано итогов к отчёту: ${appliedReports}.` : "";
     const metricNote = skippedMetrics ? ` Пропущено показателей: ${skippedMetrics} — выберите нужного инвестора.` : "";
     setMessage(`ИИ-настройка применена. Нажмите «Сохранить».${reportNote}${metricNote}`);
@@ -1144,7 +1172,7 @@ export default function CalcPage() {
               return <AiSuggestion key={`metric-${index}`}>
                 <span><b>{metric?.name ?? suggestion.code}</b> · {sheet?.name ?? suggestion.sheetId}!
                   {XLSX.utils.encode_cell({ r: suggestion.row, c: suggestion.column })}</span>
-                <small>{suggestion.reason} · {suggestion.confidence === "high" ? "высокая уверенность" : "нужно проверить"}</small>
+                <small>{cleanAiReason(suggestion.reason, suggestion.row, suggestion.column)} · {suggestion.confidence === "high" ? "высокая уверенность" : "нужно проверить"}</small>
               </AiSuggestion>;
             })}
           </>}
@@ -1155,10 +1183,10 @@ export default function CalcPage() {
               return <AiSuggestion key={`report-${index}`}>
                 <span><b>{investorReportFieldLabels[suggestion.field]}</b> · {sheet?.name ?? suggestion.sheetId}!
                   {XLSX.utils.encode_cell({ r: suggestion.row, c: suggestion.column })}</span>
-                <small>{suggestion.reason} · {suggestion.confidence === "high" ? "высокая уверенность" : "нужно проверить"}</small>
+                <small>{cleanAiReason(suggestion.reason, suggestion.row, suggestion.column)} · {suggestion.confidence === "high" ? "высокая уверенность" : "нужно проверить"}</small>
               </AiSuggestion>;
             })}
-            {!reportTargetId && <AiWarning>Ниже выберите инвестора или пул, чтобы связать с ним найденные результаты.</AiWarning>}
+            {!aiReportTarget && <AiWarning>Выберите инвестора или пул и запустите анализ ещё раз: без этого ИИ не может отличить его строку от общих итогов.</AiWarning>}
           </>}
           {aiAnalysis.warnings.map((warning, index) => <AiWarning key={index}>{warning}</AiWarning>)}
           {!aiAnalysis.metricBindings.length && !aiAnalysis.reportBindings.length &&

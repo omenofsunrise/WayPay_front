@@ -112,6 +112,11 @@ export type CalcFormulaAnalysisSheet = {
 
 export type CalcFormulaAnalysisRequest = {
   sheets: CalcFormulaAnalysisSheet[];
+  reportTarget?: {
+    type: "investor" | "pool";
+    id: number;
+    name: string;
+  };
 };
 
 export type CalcFormulaMetricSuggestion = {
