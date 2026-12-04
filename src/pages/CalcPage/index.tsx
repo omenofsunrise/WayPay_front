@@ -604,6 +604,8 @@ export default function CalcPage() {
   const [working, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [aiAnalysis, setAiAnalysis] = useState<CalcFormulaAnalysis>();
+  const [aiWorkbookScope, setAiWorkbookScope] = useState<"" | "pool" | "investors">("");
+  const [aiTargetId, setAiTargetId] = useState("");
   const [selectedAiSuggestions, setSelectedAiSuggestions] = useState<Set<string>>(new Set());
   const [aiAnalyzing, setAiAnalyzing] = useState(false);
   const [aiOmittedCells, setAiOmittedCells] = useState(0);
@@ -617,20 +619,16 @@ export default function CalcPage() {
   const workbookSheets = useMemo(() => sheets.map(toSparseSheet), [sheets]);
   const reportTargets = reportTargetType === "investor" ? metricOptions.investors : metricOptions.pools;
   const aiReportTarget = useMemo(() => {
-    if (reportTargetId) {
-      const target = reportTargets.find((item) => item.id.toString() === reportTargetId);
-      return target ? { type: reportTargetType, id: target.id, name: target.name } : undefined;
-    }
-    if (investorId) {
-      const target = metricOptions.investors.find((item) => item.id.toString() === investorId);
-      return target ? { type: "investor" as const, id: target.id, name: target.name } : undefined;
-    }
-    if (poolId) {
-      const target = metricOptions.pools.find((item) => item.id.toString() === poolId);
-      return target ? { type: "pool" as const, id: target.id, name: target.name } : undefined;
-    }
-    return undefined;
-  }, [investorId, metricOptions.investors, metricOptions.pools, poolId, reportTargetId, reportTargetType, reportTargets]);
+    if (!aiWorkbookScope || !aiTargetId) return undefined;
+    const targets = aiWorkbookScope === "pool" ? metricOptions.pools : metricOptions.investors;
+    const target = targets.find((item) => item.id.toString() === aiTargetId);
+    if (!target) return undefined;
+    return {
+      type: aiWorkbookScope === "pool" ? "pool" as const : "investor" as const,
+      id: target.id,
+      name: target.name,
+    };
+  }, [aiTargetId, aiWorkbookScope, metricOptions.investors, metricOptions.pools]);
   const activeReportBindings = bindingsForSheets(investorReportBindings, sheets);
   const calculatedInvestors = useMemo(
     () => calculateInvestors(sheets, investorCalculations),
@@ -696,7 +694,7 @@ export default function CalcPage() {
     // После смены фильтра старые координаты нельзя применять как актуальные.
     setAiAnalysis(undefined);
     setSelectedAiSuggestions(new Set());
-  }, [from, to, poolId, investorId, reportTargetId, reportTargetType]);
+  }, [from, to, aiTargetId, aiWorkbookScope]);
 
   useEffect(() => {
     const resizeWorkbook = () => window.dispatchEvent(new Event("resize"));
@@ -1096,6 +1094,14 @@ export default function CalcPage() {
 
   const analyzeWithAi = async () => {
     if (!canEdit) return;
+    if (!aiWorkbookScope || !aiReportTarget) {
+      setMessage(aiWorkbookScope === "pool"
+        ? "Выберите пул, для которого используется этот Excel"
+        : aiWorkbookScope === "investors"
+          ? "Выберите инвестора, расчёт которого нужно перенести"
+          : "Укажите, Excel считает пул или отдельного инвестора");
+      return;
+    }
     const currentSheets = workbookRef.current?.getAllSheets() ?? sheets;
     const prepared = workbookForAi(currentSheets);
     if (!prepared.request.sheets.some((sheet) => sheet.cells.length)) {
@@ -1108,17 +1114,17 @@ export default function CalcPage() {
     setAiOmittedCells(prepared.omitted);
     setMessage("Нейросеть анализирует формулы и структуру Excel…");
     try {
-      const selectedPool = metricOptions.pools.find((item) => item.id.toString() === poolId);
-      const selectedInvestor = metricOptions.investors.find((item) => item.id.toString() === investorId);
       const result = await calcService.analyzeTemplate({
         ...prepared.request,
+        workbookScope: aiWorkbookScope,
         metricContext: {
           ...(from && { from }),
           ...(to && { to }),
-          ...(selectedPool && { poolId: selectedPool.id, poolName: selectedPool.name }),
-          ...(selectedInvestor && { investorId: selectedInvestor.id, investorName: selectedInvestor.name }),
+          ...(aiReportTarget.type === "pool"
+            ? { poolId: aiReportTarget.id, poolName: aiReportTarget.name }
+            : { investorId: aiReportTarget.id, investorName: aiReportTarget.name }),
         },
-        ...(aiReportTarget && { reportTarget: aiReportTarget }),
+        reportTarget: aiReportTarget,
       });
       setAiAnalysis(result);
       setSelectedAiSuggestions(new Set([
@@ -1471,7 +1477,35 @@ export default function CalcPage() {
           Внутри скобок можно добавить фильтры <code>{";pool=Название;investor=Имя"}</code>.
           После импорта переменные заполнятся автоматически, период берётся из полей «С» и «По».
         </TemplateHint>
-        <PrimaryButton onClick={() => void analyzeWithAi()} disabled={busy || !canEdit}>
+        <Label>Как устроен расчёт в Excel *</Label>
+        <CustomSelect<"" | "pool" | "investors">
+          value={aiWorkbookScope}
+          placeholder="Выберите тип расчёта"
+          dropdownInPortal
+          onChange={(event) => {
+            setAiWorkbookScope(event.target.value);
+            setAiTargetId("");
+          }}
+          options={[
+            { value: "pool", label: "Пул" },
+            { value: "investors", label: "Отдельные инвесторы" },
+          ]}
+        />
+        {aiWorkbookScope && <>
+          <Label>{aiWorkbookScope === "pool" ? "Пул *" : "Инвестор *"}</Label>
+          <CustomSelect
+            value={aiTargetId}
+            placeholder={aiWorkbookScope === "pool" ? "Выберите пул" : "Выберите инвестора"}
+            dropdownInPortal
+            onChange={(event) => setAiTargetId(event.target.value)}
+            options={(aiWorkbookScope === "pool" ? metricOptions.pools : metricOptions.investors)
+              .map((item) => ({ value: item.id.toString(), label: item.name }))}
+          />
+          <Hint>{aiWorkbookScope === "pool"
+            ? "Вся книга будет считаться моделью выбранного пула. Название пула внутри Excel искать не нужно."
+            : "ИИ найдёт строку выбранного инвестора и перенесёт его расчёт отдельно от остальных."}</Hint>
+        </>}
+        <PrimaryButton onClick={() => void analyzeWithAi()} disabled={busy || !canEdit || !aiReportTarget}>
           {aiAnalyzing ? "ИИ анализирует…" : "Настроить формулы с ИИ"}
         </PrimaryButton>
         <Hint>ИИ найдёт ячейки с данными WayPay и результаты формул. Перед применением покажет найденные привязки.</Hint>
@@ -1512,7 +1546,6 @@ export default function CalcPage() {
                 <small>{cleanAiReason(suggestion.reason, suggestion.row, suggestion.column)} · {suggestion.confidence === "high" ? "высокая уверенность" : "нужно проверить"}</small>
               </AiSuggestion>;
             })}
-            {!aiReportTarget && <AiWarning>Выберите инвестора или пул и запустите анализ ещё раз: без этого ИИ не может отличить его строку от общих итогов.</AiWarning>}
           </>}
           {aiAnalysis.warnings.map((warning, index) => <AiWarning key={index}>{warning}</AiWarning>)}
           {!aiAnalysis.metricBindings.length && !aiAnalysis.reportBindings.length &&

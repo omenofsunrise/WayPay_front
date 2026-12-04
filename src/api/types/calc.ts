@@ -112,6 +112,7 @@ export type CalcFormulaAnalysisSheet = {
 
 export type CalcFormulaAnalysisRequest = {
   sheets: CalcFormulaAnalysisSheet[];
+  workbookScope: "pool" | "investors";
   metricContext?: {
     from?: string;
     to?: string;
