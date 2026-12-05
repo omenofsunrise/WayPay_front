@@ -3414,7 +3414,7 @@ const PoolInlineActions = styled.div`
   gap: 10px;
   width: 100%;
   min-width: 0;
-  padding-right: 16px;
+  padding-right: 48px;
   box-sizing: border-box;
   white-space: nowrap;
 `;
