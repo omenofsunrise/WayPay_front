@@ -31,7 +31,7 @@ import apiClient, {
   type PinRequiredEventDetail,
 } from "./api/client";
 import PinCodeModal from "./components/modal/PinCodeModal";
-import LicenseOutPage from "./pages/LicenseOutPage";
+import UnifiedBillingPage from "./pages/UnifiedBillingPage";
 import AboutPage from "./pages/AboutPage";
 import PrivacyPolicyPage from "./pages/PrivacyPolicyPage";
 import { DesktopOnlyContent } from "./components/DesktopOnly";
@@ -152,7 +152,7 @@ function App() {
   useEffect(() => {
     const checkLicense = async () => {
       console.log(currentPath);
-      if (currentPath === "/licence-out") {
+      if (currentPath === "/billing" || currentPath === "/licence-out") {
         return;
       }
       console.log("{L{L L{");
@@ -160,7 +160,7 @@ function App() {
         const licenceActive = authInfo.employee.licenceActive;
         if (!licenceActive) {
           setIsLicenseValid(false);
-          window.location.href = "/licence-out";
+          window.location.href = "/billing";
         } else {
           setIsLicenseValid(true);
         }
@@ -417,7 +417,11 @@ function App() {
   // клиент, и инвестор чаще всего откроют ссылку с телефона.
   const isPublicClientRoute = isPublicLinkPath(window.location.pathname);
 
-  if (isMobile && !isPublicClientRoute) {
+  const isBillingRoute =
+    window.location.pathname === "/billing" ||
+    window.location.pathname === "/licence-out";
+
+  if (isMobile && !isPublicClientRoute && !isBillingRoute) {
     return <DesktopOnlyContent />;
   }
 
@@ -791,7 +795,21 @@ function App() {
                   }
                 />
 
-                <Route path="/licence-out" element={<LicenseOutPage />} />
+                <Route
+                  path="/billing"
+                  element={
+                    isAuthenticated ? (
+                      <UnifiedBillingPage />
+                    ) : (
+                      <Navigate to="/auth" replace />
+                    )
+                  }
+                />
+
+                <Route
+                  path="/licence-out"
+                  element={<Navigate to="/billing" replace />}
+                />
 
                 {/* Публичный просмотр клиента по временному токену — без авторизации и без MainLayout. */}
                 <Route
