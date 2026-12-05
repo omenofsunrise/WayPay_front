@@ -871,22 +871,6 @@ const InvestorsPoolPage = ({
           ? formatMoney(investor.currentIncome.toString())
           : "-"
       ),
-      canManageInvestor ? (
-        <PoolInlineActions>
-          <PoolInvestmentButton
-            type="button"
-            onClick={() => handleAddInvestment([investor.id.toString()])}
-          >
-            Новая инвестиция
-          </PoolInvestmentButton>
-          <PoolPayoutButton
-            type="button"
-            onClick={() => handlePayoutClick(investor)}
-          >
-            Выплатить
-          </PoolPayoutButton>
-        </PoolInlineActions>
-      ) : null,
     ];
 
     if (isPoolVex) {
@@ -901,22 +885,30 @@ const InvestorsPoolPage = ({
 
     row.push(
       canManageInvestor ? (
-        <EditButton onClick={() => handleEditInvestor(investor)} />
-      ) : null,
-      canManageInvestor ? (
-        <DeleteButton onClick={() => handleDeleteInvestor(investor)} />
-      ) : null,
-      canManageInvestor ? (
-        <DarkCyanButton
-          onClick={() => handleAddInvestment([investor.id.toString()])}
-        >
-          Новая инвестиция
-        </DarkCyanButton>
-      ) : null,
-      canManageInvestor ? (
-        <DarkCyanButton onClick={() => handlePayoutClick(investor)}>
-          Выплатить
-        </DarkCyanButton>
+        <PoolInlineActions onClick={(event) => event.stopPropagation()}>
+          <PoolInvestmentButton
+            type="button"
+            onClick={() => handleAddInvestment([investor.id.toString()])}
+          >
+            Новая инвестиция
+          </PoolInvestmentButton>
+          <PoolPayoutButton
+            type="button"
+            onClick={() => handlePayoutClick(investor)}
+          >
+            Выплатить
+          </PoolPayoutButton>
+          <PoolIconActions>
+            <EditButton
+              onClick={() => handleEditInvestor(investor)}
+              tooltip="Редактировать инвестора"
+            />
+            <DeleteButton
+              onClick={() => handleDeleteInvestor(investor)}
+              tooltip="Удалить инвестора"
+            />
+          </PoolIconActions>
+        </PoolInlineActions>
       ) : null
     );
 
@@ -2463,16 +2455,25 @@ const InvestorsPoolPage = ({
               <CustomTable
                 columns={[
                   { name: "id", isHidden: true },
-                  { name: "Инвестор", align: "left", width: "21%" },
+                  { name: "Инвестор", align: "left", width: "22%" },
                   { name: "Телефон", align: "left", width: "14%" },
-                  { name: "Инвестиции", align: "left", width: "13%" },
-                  { name: "Доля", align: "left", width: "10%" },
-                  { name: "Текущий доход", align: "left", width: "15%" },
+                  { name: "Инвестиции", align: "left", width: "12%" },
+                  { name: "Доля", align: "left", width: "8%" },
+                  { name: "Текущий доход", align: "left", width: "12%" },
+                  ...(isPoolVex
+                    ? [
+                        {
+                          name: "Прибыль за текущий месяц",
+                          align: "right" as const,
+                          width: "12%",
+                        },
+                      ]
+                    : []),
                   {
                     name: "Действия",
-                    align: "left",
+                    align: "right",
                     headerAlign: "center",
-                    width: "22%",
+                    width: isPoolVex ? "20%" : "32%",
                   },
                 ]}
                 data={investorsTableData}
@@ -3410,21 +3411,20 @@ const PoolInlineActions = styled.div`
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 12px;
+  gap: 6px;
   width: 100%;
   min-width: 0;
-  margin-right: -6px;
   white-space: nowrap;
 `;
 
 const PoolInvestmentButton = styled.button`
   height: 34px;
-  padding: 0 10px;
+  padding: 0 8px;
   border: 1px solid #cbd5e1;
   border-radius: 7px;
   background: #fff;
   color: #253247;
-  font-size: 13px;
+  font-size: 12px;
   white-space: nowrap;
   cursor: pointer;
 
@@ -3439,11 +3439,25 @@ const PoolPayoutButton = styled.button`
   border: 0;
   background: transparent;
   color: #007d88;
-  font-size: 13px;
+  font-size: 12px;
   cursor: pointer;
 
   &:hover {
     text-decoration: underline;
+  }
+`;
+
+const PoolIconActions = styled.div`
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+
+  button {
+    width: 32px;
+    height: 32px;
+    border: 1px solid #e2e8f0;
+    border-radius: 7px;
+    background: #ffffff;
   }
 `;
 
