@@ -3411,9 +3411,11 @@ const PoolInlineActions = styled.div`
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 6px;
+  gap: 10px;
   width: 100%;
   min-width: 0;
+  padding-right: 16px;
+  box-sizing: border-box;
   white-space: nowrap;
 `;
 
@@ -3450,7 +3452,7 @@ const PoolPayoutButton = styled.button`
 const PoolIconActions = styled.div`
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: 8px;
 
   button {
     width: 32px;
