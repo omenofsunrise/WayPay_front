@@ -789,19 +789,31 @@ const InvestorsPoolPage = ({
           ? formatMoney(investor.currentIncome.toString())
           : "-"
       ),
-      canManageInvestor ? <EditButton onClick={() => handleEditInvestor(investor)} /> : null,
-      canManageInvestor ? <DeleteButton onClick={() => handleDeleteInvestor(investor)} /> : null,
       canManageInvestor ? (
-        <DarkCyanButton
-          onClick={() => handleAddInvestment([investor.id.toString()])}
-        >
-          Новая инвестиция
-        </DarkCyanButton>
-      ) : null,
-      canManageInvestor ? (
-        <DarkCyanButton onClick={() => handlePayoutClick(investor)}>
-          Выплатить
-        </DarkCyanButton>
+        <InvestorTableActions onClick={(event) => event.stopPropagation()}>
+          <InvestorSecondaryAction
+            type="button"
+            onClick={() => handleAddInvestment([investor.id.toString()])}
+          >
+            Новая инвестиция
+          </InvestorSecondaryAction>
+          <InvestorPrimaryAction
+            type="button"
+            onClick={() => handlePayoutClick(investor)}
+          >
+            Выплатить
+          </InvestorPrimaryAction>
+          <InvestorIconActions>
+            <EditButton
+              onClick={() => handleEditInvestor(investor)}
+              tooltip="Редактировать инвестора"
+            />
+            <DeleteButton
+              onClick={() => handleDeleteInvestor(investor)}
+              tooltip="Удалить инвестора"
+            />
+          </InvestorIconActions>
+        </InvestorTableActions>
       ) : null,
     ];
   });
@@ -2089,9 +2101,7 @@ const InvestorsPoolPage = ({
                 { name: "Инвестиция", align: "right" },
                 { name: "Доля", align: "right" },
                 { name: "Текущий доход", align: "right" },
-                { name: "", align: "center" },
-                { name: "", align: "center" },
-                { name: "", align: "center" },
+                { name: "Действия", align: "right" },
               ]}
               data={investorsTableData}
               contextMenuActions={investorActions}
@@ -2466,6 +2476,73 @@ const InfoValue = styled.span`
 const CreditsTableContainer = styled.div`
   overflow: hidden;
   margin-top: 20px;
+`;
+
+const InvestorTableActions = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 230px;
+  margin-left: auto;
+`;
+
+const InvestorActionButton = styled.button`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+
+  &:focus-visible {
+    outline: 2px solid rgba(0, 125, 136, 0.28);
+    outline-offset: 2px;
+  }
+`;
+
+const InvestorSecondaryAction = styled(InvestorActionButton)`
+  color: #374151;
+  background: #ffffff;
+  border: 1px solid #d1d5db;
+
+  &:hover {
+    color: #007d88;
+    background: #f0fafb;
+    border-color: #8bc6cb;
+  }
+`;
+
+const InvestorPrimaryAction = styled(InvestorActionButton)`
+  color: #ffffff;
+  background: #007d88;
+  border: 1px solid #007d88;
+
+  &:hover {
+    background: #0096a3;
+    border-color: #0096a3;
+  }
+`;
+
+const InvestorIconActions = styled.div`
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+
+  button {
+    width: 34px;
+    height: 34px;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    background: #ffffff;
+  }
 `;
 
 const LoadingMessage = styled.div`
