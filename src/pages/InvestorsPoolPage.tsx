@@ -68,6 +68,7 @@ const InvestorsPoolPage = ({
 }: InvestorsPoolPageProps) => {
   const { authInfo, hasRole } = useAuth();
   const isPoolV2 = authInfo?.employee?.poolV2 ?? false;
+  const isPoolVex = authInfo?.employee?.poolVEx ?? false;
   const canManageCashPosition =
     hasRole("директор") || hasRole("суперадмин");
   const {
@@ -759,7 +760,7 @@ const InvestorsPoolPage = ({
       </DoubleClickCell>
     );
 
-    return [
+    const row: React.ReactNode[] = [
       investor.id.toString(),
       createDoubleClickCell(investor.fullName ?? "-"),
       createDoubleClickCell(
@@ -789,6 +790,19 @@ const InvestorsPoolPage = ({
           ? formatMoney(investor.currentIncome.toString())
           : "-"
       ),
+    ];
+
+    if (isPoolVex) {
+      row.push(
+        createDoubleClickCell(
+          investor.currentMonthShare
+            ? investor.currentMonthShare.toString() + '%'
+            : "-"
+        )
+      );
+    }
+
+    row.push(
       canManageInvestor ? (
         <InvestorTableActions onClick={(event) => event.stopPropagation()}>
           <InvestorSecondaryAction
@@ -814,8 +828,10 @@ const InvestorsPoolPage = ({
             />
           </InvestorIconActions>
         </InvestorTableActions>
-      ) : null,
-    ];
+      ) : null
+    );
+
+    return row;
   });
 
   const handleAddInvestment = (rowData: any[]) => {
@@ -1937,7 +1953,6 @@ const InvestorsPoolPage = ({
               activeTab={activeTab}
               onChange={(tabId) => {
                 setActiveTab(tabId);
-                // При переключении вкладок сбрасываем фильтр
                 if (tabId !== "credits") {
                   setSelectedInvestorForFilter(null);
                   setSearchValue("");
@@ -2101,6 +2116,9 @@ const InvestorsPoolPage = ({
                 { name: "Инвестиция", align: "right" },
                 { name: "Доля", align: "right" },
                 { name: "Текущий доход", align: "right" },
+                ...(isPoolVex
+                  ? [{ name: "Прибыль за текущий месяц", align: "right" as const }]
+                  : []),
                 { name: "Действия", align: "right" },
               ]}
               data={investorsTableData}
@@ -2389,23 +2407,6 @@ const InvestorsPoolPage = ({
             mode="edit"
           >
             <form onSubmit={handleSubmitInvestment} style={{ padding: "20px" }}>
-              {enableReinvestments && (
-                <div
-                  style={{
-                    backgroundColor: "#fff3cd",
-                    color: "#856404",
-                    padding: "12px 16px",
-                    borderRadius: "4px",
-                    marginBottom: "20px",
-                    border: "1px solid #ffeeba",
-                    fontSize: "14px",
-                  }}
-                >
-                  ⚠️ Рекомендуется сначала сделать реинвестицию, а затем
-                  добавлять новую инвестицию
-                </div>
-              )}
-
               <InputRow>
                 <InputLabel>Сумма инвестиции:</InputLabel>
                 <InputContainer>

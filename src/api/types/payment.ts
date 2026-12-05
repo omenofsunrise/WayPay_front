@@ -3,6 +3,7 @@ import type { PaginatedResponse, PaginationParams } from "./common";
 export interface Payment {
   bankCardDetails: string;
   bankCardId: number;
+  paymentFolderId?: number | null;
   id: number;
   creditId: number;
   paymentAmount: number;
@@ -24,10 +25,13 @@ export interface PaymentParams extends PaginationParams {
   employeeFullname?: string;
   dateFrom?: Date;
   dateTo?: Date;
+  amountFrom?: number;
+  amountTo?: number;
   poolId?: number;
   investorId?: number;
   paymentType?: "cash" | "card" | "paymentPlace";
   bankCardId?: number;
+  paymentFolderId?: number;
 }
 
 export interface PaymentByCreditParams extends PaginationParams {
@@ -39,6 +43,8 @@ export interface CreatePaymentRequest {
   paymentAmount: number;
   datePayment: string;
   type: "cash" | "card" | "paymentPlace";
+  bankCardId?: number;
+  paymentFolderId?: number;
 }
 
 // Ответ POST /Payment: платёж + признак последнего платежа по договору
@@ -51,6 +57,10 @@ export interface CreatePaymentResponse extends Payment {
 export interface PaymentResponse extends PaginatedResponse<Payment> {
   totalPayments: number;
   totalIncome: number;
+  expectedPayments: number;
+  expectedIncome: number;
+  expectedCompanyIncome: number;
+  expectedInvestorIncome: number;
 }
 
 export interface PaymentTab {

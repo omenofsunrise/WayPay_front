@@ -9,6 +9,8 @@ import BaseModal from "../../modal/BASE/modalCRUBase";
 import Pagination from "./CustomPagination";
 import DarkCyanButton from "../Buttons/DarkCyanButton";
 import CustomInput from "./CustomInput";
+import { extractErrorMessage } from "../../../api/utils/errorMessage";
+import ConfirmationModal from "../../modal/ConfirmationModal";
 
 interface ObjectTypeSelectProps {
   value: string;
@@ -56,6 +58,8 @@ const ObjectTypeSelect = ({
   const [objectTypesData, setObjectTypesData] =
     useState<PaginationResponse | null>(null);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  // Текст отказа при удалении: показываем окном, а не системным alert.
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [manageModalMode, setManageModalMode] = useState<
     "create" | "edit" | null
@@ -72,11 +76,13 @@ const ObjectTypeSelect = ({
 
   const dropdownRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const [menuPosition, setMenuPosition] = useState({
-    top: 0,
-    left: 0,
-    width: 0,
-  });
+  const [menuPosition, setMenuPosition] = useState<{
+    top?: number;
+    bottom?: number;
+    left: number;
+    width: number;
+    maxHeight: number;
+  }>({ top: 0, left: 0, width: 0, maxHeight: 400 });
 
   // Получение данных с пагинацией
   const fetchObjectTypes = async (
@@ -192,10 +198,15 @@ const ObjectTypeSelect = ({
   const updateMenuPosition = () => {
     if (inputRef.current) {
       const rect = inputRef.current.getBoundingClientRect();
+      const spaceBelow = window.innerHeight - rect.bottom;
+      const opensUp = spaceBelow < 240 && rect.top > spaceBelow;
+      const availableSpace = opensUp ? rect.top : spaceBelow;
       setMenuPosition({
-        top: rect.bottom,
+        top: opensUp ? undefined : rect.bottom,
+        bottom: opensUp ? window.innerHeight - rect.top : undefined,
         left: rect.left,
         width: rect.width,
+        maxHeight: Math.min(400, availableSpace - 8),
       });
     }
   };
@@ -238,7 +249,7 @@ const ObjectTypeSelect = ({
       onObjectTypeSelect({
         id: 0,
         name: "",
-        entityType: "credit",
+        entityType,
       });
     }
   };
@@ -260,7 +271,7 @@ const ObjectTypeSelect = ({
   };
 
   const handleDelete = async (id: number, name: string) => {
-    if (window.confirm(`Вы уверены, что хотите удалить папку "${name}"?`)) {
+    if (window.confirm(`Вы уверены, что хотите удалить вкладку "${name}"?`)) {
       try {
         await deleteObjectType(id);
         // Обновляем данные после удаления
@@ -269,9 +280,12 @@ const ObjectTypeSelect = ({
         } else {
           fetchObjectTypes(1, itemsPerPage);
         }
-      } catch {
-        window.alert(
-          "Невозможно удалить категорию к которой привязаны договоры"
+      } catch (error) {
+        // Раньше на любой отказ показывался один и тот же текст про договоры,
+        // и настоящая причина — нет прав, вкладка не найдена, ошибка сервера —
+        // не доходила до пользователя.
+        setDeleteError(
+          extractErrorMessage(error, "Не удалось удалить вкладку")
         );
       }
     }
@@ -305,6 +319,7 @@ const ObjectTypeSelect = ({
 
   const handleManageSubmit = async (e?: React.FormEvent) => {
     e?.preventDefault();
+    e?.stopPropagation();
     if (!manageModalMode || !manageName.trim()) return;
 
     if (manageModalMode === "create") {
@@ -361,6 +376,14 @@ const ObjectTypeSelect = ({
 
   return (
     <>
+      <ConfirmationModal
+        isOpen={deleteError !== null}
+        title="Вкладку нельзя удалить"
+        message={deleteError ?? ""}
+        confirmText="Понятно"
+        onConfirm={() => setDeleteError(null)}
+      />
+
       <InputContainer>
         <ControlsRow>
           <InputWrapper>
@@ -410,11 +433,8 @@ const ObjectTypeSelect = ({
                 transition={{ duration: 0.2 }}
                 ref={dropdownRef}
                 style={{
-                  position: "absolute",
-                  top: `${menuPosition.top}px`,
-                  left: `${menuPosition.left}px`,
-                  width: `${menuPosition.width}px`,
-                  maxHeight: "400px",
+                  ...menuPosition,
+                  position: "fixed",
                   zIndex: 1200,
                 }}
               >
@@ -473,7 +493,7 @@ const ObjectTypeSelect = ({
       </InputContainer>
 
       {/* Модальное окно с типами объектов */}
-      <AnimatePresence>
+      <Portal>
         {isModalOpen && (
           <BaseModal
             title="Выбор папки"
@@ -550,9 +570,9 @@ const ObjectTypeSelect = ({
             </ModalContentWrapper>
           </BaseModal>
         )}
-      </AnimatePresence>
+      </Portal>
 
-      <AnimatePresence>
+      <Portal>
         {manageModalMode && (
           <BaseModal
             title={
@@ -580,7 +600,7 @@ const ObjectTypeSelect = ({
             </CreateForm>
           </BaseModal>
         )}
-      </AnimatePresence>
+      </Portal>
     </>
   );
 };

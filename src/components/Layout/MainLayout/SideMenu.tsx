@@ -22,6 +22,8 @@ import useCompany from "../../../api/hooks/useCompany";
 import React from "react";
 import type { CommonInfo } from "../../../api/types/company";
 import { formatDate, getLicenseDateColor } from "../../../utils/dateFormatter";
+import { usePwaInstall } from "../../../hooks/usePwaInstall";
+import InstallAppHelpModal from "../../modal/InstallAppHelpModal";
 
 type CollapsibleProps = {
   $collapsed?: boolean;
@@ -106,6 +108,25 @@ const SideMenu = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { hasRole, hasPermission, denyPermission, authInfo } = useAuth();
+  const { canInstall, isInstalled, install } = usePwaInstall();
+  const [isInstalling, setIsInstalling] = useState(false);
+  const [showInstallHelp, setShowInstallHelp] = useState(false);
+
+  const handleInstallApp = async () => {
+    if (isInstalling) return;
+
+    if (!canInstall) {
+      setShowInstallHelp(true);
+      return;
+    }
+
+    setIsInstalling(true);
+    try {
+      await install();
+    } finally {
+      setIsInstalling(false);
+    }
+  };
 
   React.useEffect(() => {
     const fetchData = async () => {
@@ -987,6 +1008,47 @@ const SideMenu = () => {
         </ScrollableMenuContent>
       </MenuList>
 
+      {!isInstalled && (
+        <InstallAppButton
+          type="button"
+          onClick={handleInstallApp}
+          disabled={isInstalling}
+          $collapsed={collapsed}
+          title="Установить WayPay на компьютер"
+          aria-label="Установить WayPay на компьютер"
+        >
+          {/* В стиле иконки «Экспорт» (тонкий контур), но по смыслу другая:
+              монитор со стрелкой вниз — «установить на компьютер». */}
+          <svg
+            width="19"
+            height="19"
+            viewBox="0 0 18 18"
+            fill="none"
+            aria-hidden="true"
+          >
+            <rect
+              x="1.25"
+              y="1.5"
+              width="15.5"
+              height="10.75"
+              rx="1.75"
+              stroke="currentColor"
+              strokeWidth="1.1"
+            />
+            <path
+              d="M9 4V9M6.75 6.875L9 9.125L11.25 6.875M9 12.25V16.25M5.75 16.5H12.25"
+              stroke="currentColor"
+              strokeWidth="1.1"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+          {!collapsed && (
+            <span>{isInstalling ? "Установка..." : "Установить приложение"}</span>
+          )}
+        </InstallAppButton>
+      )}
+
       {/* Блок с профилем - теперь всегда в самом низу */}
       {employee &&
         (collapsed ? (
@@ -1042,6 +1104,11 @@ const SideMenu = () => {
           ))}
         </ContextMenu>
       )}
+
+      <InstallAppHelpModal
+        isOpen={showInstallHelp}
+        onClose={() => setShowInstallHelp(false)}
+      />
 
       <RightBorder $collapsed={collapsed} />
     </SideMenuContainer>
@@ -1156,6 +1223,47 @@ const LogoutButton = styled.button`
     svg path {
       fill: #000;
     }
+  }
+`;
+
+const InstallAppButton = styled.button<CollapsibleProps>`
+  width: 100%;
+  min-height: 40px;
+  margin: 8px 0 2px;
+  padding: ${({ $collapsed }) => ($collapsed ? "0" : "0 14px")};
+  border: 1px solid rgba(0, 139, 139, 0.35);
+  border-radius: 8px;
+  background: rgba(0, 139, 139, 0.08);
+  color: #007d88;
+  display: flex;
+  align-items: center;
+  justify-content: ${({ $collapsed }) =>
+    $collapsed ? "center" : "flex-start"};
+  gap: 10px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+
+  svg {
+    flex-shrink: 0;
+  }
+
+  &:hover:not(:disabled) {
+    background: rgba(0, 139, 139, 0.15);
+    border-color: rgba(0, 139, 139, 0.55);
+  }
+
+  &:focus-visible {
+    outline: 2px solid rgba(0, 139, 139, 0.4);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    cursor: wait;
+    opacity: 0.65;
   }
 `;
 

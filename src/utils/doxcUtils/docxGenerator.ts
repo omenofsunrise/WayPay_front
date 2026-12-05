@@ -102,9 +102,9 @@ private async processImageUrls(result: any, url: string): Promise<void> {
     const response = await fetch(url, {
       mode: 'cors',
       credentials: 'omit',
+      cache: 'no-store',
       headers: {
-        'Accept': 'image/*',
-        'Cache-Control': 'no-cache'
+        'Accept': 'image/*'
       }
     });
     
@@ -311,7 +311,7 @@ private async fetchImageAsArrayBuffer(url: string): Promise<{ buffer: ArrayBuffe
     } else if (templateUrl.includes('guaranteeandConsentAgreement')) {
       docType = 'Договор_поручительства_и_согласие';
     } else if (templateUrl.includes('salesContract')) {
-      docType = 'Договор_купли_продажи';
+      return `${clientName}.docx`;
     }
     
     const contractNumber = docsData.contractNumber ? `_${docsData.contractNumber}` : '';

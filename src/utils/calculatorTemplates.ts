@@ -5,6 +5,7 @@ export interface CalculatorTemplate {
   months: string;
   initial: string;
   percent: string;
+  markupType?: 'percent' | 'rubles';
   round: string;
   startDate: string;
 }
@@ -24,6 +25,7 @@ const normalizeTemplate = (raw: unknown): CalculatorTemplate | null => {
     months: asString(t.months),
     initial: asString(t.initial),
     percent: asString(t.percent),
+    markupType: t.markupType === 'rubles' ? 'rubles' : 'percent',
     round: asString(t.round),
     startDate: asString(t.startDate),
   };

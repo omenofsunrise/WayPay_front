@@ -6,6 +6,7 @@ import CustomCalendar from "../../components/ui/fields/CustomCalendar";
 import ObjectTypeSelect from "../../components/ui/fields/ObjectTypeSelect";
 import BaseModal from "../../components/modal/BASE/modalCRUBase";
 import NewPaymentModal from "../../components/modal/NewPaymentModal";
+import type { CreatePaymentRequest } from "../../api/types/payment";
 import useSchedule from "../../api/hooks/useSchedule";
 import usePayment from "../../api/hooks/usePayment";
 import useSender from "../../api/hooks/useSender";
@@ -478,32 +479,14 @@ const ScheduleCalendar = () => {
     }
   };
 
-  const handleSavePayment = async (paymentData: {
-    paymentDate: string;
-    principalAmount: number;
-    paymentMethod: "cash" | "card";
-    bankCardId?: number;
-  }) => {
-    try {
-      if (!selectedScheduleForPayment) return;
+  const handleSavePayment = async (paymentData: CreatePaymentRequest) => {
+    if (!selectedScheduleForPayment) return null;
 
-      const paymentRequest = {
-        creditId: selectedScheduleForPayment.creditId,
-        paymentAmount: paymentData.principalAmount,
-        datePayment: paymentData.paymentDate,
-        type: paymentData.paymentMethod,
-        bankCardId: paymentData.bankCardId,
-      };
+    const result = await createPayment(paymentData);
+    if (!result) return null;
 
-      await createPayment(paymentRequest);
-      await loadCalendarSchedules();
-      setIsPaymentModalOpen(false);
-      setSelectedScheduleForPayment(null);
-      setSelectedCredit(null);
-    } catch (error) {
-      console.error("Ошибка при сохранении платежа:", error);
-      throw error;
-    }
+    await loadCalendarSchedules();
+    return result;
   };
 
   const selectedScheduleStatus = selectedCalendarSchedule

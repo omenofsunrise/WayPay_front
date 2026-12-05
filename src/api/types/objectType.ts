@@ -1,4 +1,4 @@
-export type EntityType = 'credit' | 'creditTab';
+export type EntityType = 'credit' | 'creditTab' | 'payment';
 
 export const ENTITY_TYPES = {
   CREDIT: 'credit' as EntityType,

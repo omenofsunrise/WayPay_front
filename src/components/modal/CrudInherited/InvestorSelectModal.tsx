@@ -25,6 +25,9 @@ interface InvestorSelectModalProps {
     investorPie?: number;
     pie?: number;
     investmentAmount?: number;
+    currentIncome?: number;
+    companyCurrentIncome?: number;
+    selfCurrentIncome?: number;
     balance?: number;
     type: 'investor' | 'pool';
   }) => void;
@@ -39,7 +42,7 @@ const InvestorSelectModal = ({
   onSubmit, 
   width = "1000px",
   includePools = false,
-  poolId // Добавлено
+  poolId
 }: InvestorSelectModalProps) => {
   const { authInfo } = useAuth();
   const isPoolV2 = authInfo?.employee?.poolV2 ?? false;
@@ -60,6 +63,9 @@ const InvestorSelectModal = ({
     investmentAmount?: number;
     balance?: number;
     isCompany: boolean;
+    currentIncome?: number;
+    selfCurrentIncome?: number;
+    companyCurrentIncome?: number;
     isCompanyPool?: boolean;
     type: 'investor' | 'pool';
   } | null>(null);
@@ -178,6 +184,9 @@ const InvestorSelectModal = ({
           investmentAmount: investor.investmentAmount,
           balance: investor.balance,
           isCompany: investor.isCompany,
+          currentIncome: investor.currentIncome,
+          selfCurrentIncome: investor.selfCurrentIncome,
+          companyCurrentIncome: investor.companyCurrentIncome,
           type: 'investor'
         });
       }

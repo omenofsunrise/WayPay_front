@@ -1,6 +1,8 @@
 import type { PaginationParams } from "./common";
 
 export interface Investor {
+  selfCurrentIncome: any;
+  companyCurrentIncome: any;
   currentIncome: any;
   id: number;
   nickname: string;
@@ -14,6 +16,7 @@ export interface Investor {
   isBlocked: boolean;
   isRemoved?: boolean;
   poolId?: number;
+  currentMonthShare?: number;
   isCompanyPool?: boolean;
 }
 

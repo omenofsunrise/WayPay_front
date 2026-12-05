@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react";
 import styled from "styled-components";
-import { FaPlus } from "react-icons/fa";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import DeleteOutlineOutlinedIcon from "@mui/icons-material/DeleteOutlineOutlined";
 import StarOutlineOutlinedIcon from "@mui/icons-material/StarOutlineOutlined";
@@ -310,8 +309,8 @@ const ContactsEditor: React.FC<ContactsEditorProps> = ({
         <>
           {isAdding ? (
             <AddCard>
-              <TopRow>
-                <BadgeColumn>
+              <AddFields>
+                <FieldGroup>
                   <SelectBox>
                     <CustomSelect<ContactType>
                       options={CONTACT_TYPE_OPTIONS}
@@ -321,11 +320,12 @@ const ContactsEditor: React.FC<ContactsEditorProps> = ({
                         setNewValue("");
                       }}
                       placeholder="Тип"
+                      dropdownInPortal
                     />
                   </SelectBox>
-                </BadgeColumn>
+                </FieldGroup>
 
-                <ValueColumn>
+                <FieldGroup>
                   {isPhoneType(newType) ? (
                     <PhoneModalInput
                       name="new-contact"
@@ -342,37 +342,38 @@ const ContactsEditor: React.FC<ContactsEditorProps> = ({
                       placeholder={placeholderForType(newType)}
                     />
                   )}
-                </ValueColumn>
-              </TopRow>
+                </FieldGroup>
 
-              <ActionRow>
-                <PrimaryButton
-                  type="button"
-                  onClick={handleAdd}
-                  disabled={busy || !newValue.trim()}
-                >
-                  Сохранить
-                </PrimaryButton>
-                <SecondaryButton
-                  type="button"
-                  onClick={() => {
-                    setIsAdding(false);
-                    setNewValue("");
-                    setNewType("WhatsAppPhone");
-                  }}
-                  disabled={busy}
-                >
-                  Отмена
-                </SecondaryButton>
-              </ActionRow>
+                <ActionRow>
+                  <PrimaryButton
+                    type="button"
+                    onClick={handleAdd}
+                    disabled={busy || !newValue.trim()}
+                  >
+                    Сохранить
+                  </PrimaryButton>
+                  <SecondaryButton
+                    type="button"
+                    onClick={() => {
+                      setIsAdding(false);
+                      setNewValue("");
+                      setNewType("WhatsAppPhone");
+                    }}
+                    disabled={busy}
+                  >
+                    Отмена
+                  </SecondaryButton>
+                </ActionRow>
+              </AddFields>
             </AddCard>
           ) : (
             <AddButton
               type="button"
               onClick={() => setIsAdding(true)}
               disabled={busy || !clientId}
+              title="Добавить контакт"
+              aria-label="Добавить контакт"
             >
-              <FaPlus size={10} />
               Добавить контакт
             </AddButton>
           )}
@@ -417,9 +418,12 @@ const ItemCard = styled.div`
 `;
 
 const AddCard = styled(ItemCard)`
+  width: min(100%, 880px);
+  box-sizing: border-box;
+  padding: 12px;
   border-style: dashed;
   border-color: #007d88;
-  background: rgba(0, 125, 136, 0.04);
+  background: rgba(0, 125, 136, 0.03);
 `;
 
 const TopRow = styled.div`
@@ -427,11 +431,19 @@ const TopRow = styled.div`
   grid-template-columns: 140px 1fr auto;
   align-items: center;
   gap: 12px;
+
+  @media (max-width: 640px) {
+    grid-template-columns: 1fr auto;
+  }
 `;
 
 const BadgeColumn = styled.div`
   display: flex;
   align-items: center;
+
+  @media (max-width: 640px) {
+    grid-column: 1 / -1;
+  }
 `;
 
 const ValueColumn = styled.div`
@@ -449,6 +461,39 @@ const ActionRow = styled.div`
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+
+  @media (max-width: 480px) {
+    & > button {
+      flex: 1;
+    }
+  }
+`;
+
+const AddFields = styled.div`
+  display: grid;
+  grid-template-columns: 180px minmax(260px, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+
+  @media (max-width: 760px) {
+    grid-template-columns: 160px minmax(0, 1fr);
+
+    ${ActionRow} {
+      grid-column: 1 / -1;
+    }
+  }
+
+  @media (max-width: 520px) {
+    grid-template-columns: 1fr;
+
+    ${ActionRow} {
+      grid-column: auto;
+    }
+  }
+`;
+
+const FieldGroup = styled.div`
+  min-width: 0;
 `;
 
 const TypeBadge = styled.span<{ $type: ContactType }>`
@@ -458,6 +503,7 @@ const TypeBadge = styled.span<{ $type: ContactType }>`
   border-radius: 999px;
   font-size: 12px;
   font-weight: 500;
+  line-height: 18px;
   background: ${({ $type }) => {
     switch ($type) {
       case "WhatsAppPhone":
@@ -492,6 +538,10 @@ const Value = styled.span`
 
 const SelectBox = styled.div`
   width: 100%;
+
+  & > div > div {
+    max-width: none;
+  }
 `;
 
 const PrimaryButton = styled.button`
@@ -508,6 +558,7 @@ const PrimaryButton = styled.button`
 
   &:hover:not(:disabled) {
     background: #006670;
+    border-color: transparent;
   }
 
   &:disabled {
@@ -595,19 +646,22 @@ const AddButton = styled.button`
   align-self: flex-start;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
+  min-height: 38px;
   padding: 8px 14px;
   border-radius: 6px;
-  border: 1px dashed #007d88;
-  background: transparent;
+  border: 1px solid #007d88;
+  background: #fff;
   color: #007d88;
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
-  transition: background-color 0.15s;
+  transition: background-color 0.15s, color 0.15s;
 
   &:hover:not(:disabled) {
-    background: rgba(0, 125, 136, 0.08);
+    background: #007d88;
+    border-color: #007d88;
+    color: #fff;
   }
 
   &:disabled {

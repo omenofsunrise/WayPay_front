@@ -32,6 +32,7 @@ import ExportButton from "../components/ui/Buttons/ExportButton";
 import creditService from "../api/services/creditService";
 import { formatDate } from "../utils/dateFormatter";
 import NewPaymentModal from "../components/modal/NewPaymentModal";
+import type { CreatePaymentRequest } from "../api/types/payment";
 import ViewCreditModal from "../components/modal/ViewCreditModal";
 import { formatMoney } from "../utils/formatPrice";
 import usePayment from "../api/hooks/usePayment";
@@ -58,6 +59,7 @@ import CreateObjectTypeModal from "../components/modal/CrudInherited/CreateObjec
 import EditButton from "../components/ui/Buttons/EditButton";
 import DeleteButton from "../components/ui/Buttons/DeleteButton";
 import EditObjectTypeModal from "../components/modal/CrudInherited/EditObjectTypeModal";
+import ConfirmationModal from "../components/modal/ConfirmationModal";
 import type { ContextMenuItem } from "../components/modal/ContextMenu";
 import {
   createWhatsAppMessageWithoutPhone,
@@ -332,6 +334,10 @@ const CreditPage = () => {
   const [isCreateTabModalOpen, setIsCreateTabModalOpen] = useState(false);
   const [isEditTabModalOpen, setIsEditTabModalOpen] = useState(false);
   const [editingTab, setEditingTab] = useState<ObjectType | null>(null);
+  const [tabPendingDeletion, setTabPendingDeletion] =
+    useState<ObjectType | null>(null);
+  const [isDeletingTab, setIsDeletingTab] = useState(false);
+  const [deleteTabError, setDeleteTabError] = useState<string | null>(null);
   const [customTabs, setCustomTabs] = useState<ObjectType[]>([]);
   // Папки-категории (entityType "credit") — те же, что в фильтре «Папка».
   // Нужны, чтобы переносить договор не только в кастомные вкладки.
@@ -346,13 +352,13 @@ const CreditPage = () => {
     headerHeight: 300,
     paginationHeight: 60,
   });
-  const pageSizeRef = useRef(responsivePageSize);
   // В постраничном режиме показываем ровно столько договоров, сколько помещается
   // на экран, чтобы листать страницами без прокрутки. В режиме ленты грузим
   // более крупными пачками, чтобы бесконечный скролл не дёргался.
   const itemsPerPage = isListMode
     ? Math.max(responsivePageSize, 20)
     : responsivePageSize;
+  const previousItemsPerPageRef = useRef(itemsPerPage);
   const { authInfo, hasPermission, hasRole, denyPermission, forbiddenRole } =
     useAuth();
   const isPoolV2 = authInfo?.employee?.poolV2 ?? false;
@@ -418,9 +424,18 @@ const CreditPage = () => {
   } = useObjectTypes();
 
   useEffect(() => {
-    pageSizeRef.current = responsivePageSize;
+    const previousItemsPerPage = previousItemsPerPageRef.current;
+    previousItemsPerPageRef.current = itemsPerPage;
     setIsPageSizeReady(true);
-  }, [responsivePageSize]);
+
+    // Skip/Take должны использовать один размер страницы. Если высота окна
+    // изменилась, прежний номер страницы относится уже к другим границам и
+    // крайний договор может повториться на соседней странице.
+    if (previousItemsPerPage !== itemsPerPage) {
+      abortControllerRef.current?.abort();
+      setCurrentPage(1);
+    }
+  }, [itemsPerPage, setCurrentPage]);
 
   const shouldShowMyCreditsTab =
     hasRole("директор") ||
@@ -630,9 +645,8 @@ const CreditPage = () => {
             <DeleteButton
               onClick={(e) => {
                 e.stopPropagation();
-                if (window.confirm(`Удалить вкладку "${tab.name}"?`)) {
-                  handleDeleteTab(tab.id);
-                }
+                setDeleteTabError(null);
+                setTabPendingDeletion(tab);
               }}
               size={25}
             />
@@ -697,24 +711,37 @@ const CreditPage = () => {
     [editingTab, updateObjectType, loadCustomTabs]
   );
 
-  const handleDeleteTab = useCallback(
-    async (tabId: number) => {
-      try {
-        await deleteObjectTypeApi(tabId);
-        await loadCustomTabs();
+  const handleDeleteTab = useCallback(async () => {
+    if (!tabPendingDeletion || isDeletingTab) return;
 
-        if (activeTab === `tab-${tabId}`) {
-          setActiveTab("all");
-        }
+    const tabId = tabPendingDeletion.id;
+    setIsDeletingTab(true);
+    setDeleteTabError(null);
 
-        alert("Вкладка успешно удалена");
-      } catch (error) {
-        console.error("Ошибка при удалении вкладки:", error);
-        alert("Произошла ошибка при удалении вкладки");
+    try {
+      await deleteObjectTypeApi(tabId);
+      await loadCustomTabs();
+
+      if (activeTab === `tab-${tabId}`) {
+        setActiveTab("all");
       }
-    },
-    [deleteObjectTypeApi, loadCustomTabs, activeTab]
-  );
+
+      setTabPendingDeletion(null);
+    } catch (error) {
+      console.error("Ошибка при удалении вкладки:", error);
+      setDeleteTabError(
+        extractErrorMessage(error, "Не удалось удалить вкладку")
+      );
+    } finally {
+      setIsDeletingTab(false);
+    }
+  }, [
+    tabPendingDeletion,
+    isDeletingTab,
+    deleteObjectTypeApi,
+    loadCustomTabs,
+    activeTab,
+  ]);
 
   useEffect(() => {
     if (id) {
@@ -1361,6 +1388,7 @@ const CreditPage = () => {
     contractNumber,
     selectedInvestmentSource,
     isListMode,
+    itemsPerPage,
   ]);
 
   // Очистка при размонтировании
@@ -1409,6 +1437,7 @@ const CreditPage = () => {
     activeTab,
     filters,
     sortConfig,
+    itemsPerPage,
   ]);
 
   useEffect(() => {
@@ -1505,31 +1534,14 @@ const CreditPage = () => {
     }
   };
 
-  const handleSavePayment = async (paymentData: {
-    paymentDate: string;
-    principalAmount: number;
-    paymentMethod: "cash" | "card";
-    bankCardId?: number;
-  }) => {
-    try {
-      if (!selectedCreditForPrint) return;
+  const handleSavePayment = async (paymentData: CreatePaymentRequest) => {
+    if (!selectedCreditForPrint) return null;
 
-      const paymentRequest = {
-        creditId: selectedCreditForPrint.id,
-        paymentAmount: paymentData.principalAmount,
-        datePayment: paymentData.paymentDate,
-        type: paymentData.paymentMethod,
-        bankCardId: paymentData.bankCardId,
-      };
+    const result = await createPayment(paymentData);
+    if (!result) return null;
 
-      const result = await createPayment(paymentRequest);
-
-      await loadCredits();
-      setIsPaymentModalOpen(false);
-      return result;
-    } catch (error) {
-      console.error("Ошибка при сохранении платежа:", error);
-    }
+    await loadCredits();
+    return result;
   };
 
   const handleConfirmAllCredits = useCallback(async () => {
@@ -1834,7 +1846,8 @@ const CreditPage = () => {
           creditAcceptance &&
           hasPermission("MANAGE_ACCOUNTING", true) &&
           credit &&
-          !credit.hasCounterApproved
+          !credit.hasCounterApproved &&
+          (credit.investorId || credit.poolId)
         );
       },
     },
@@ -2666,6 +2679,22 @@ const CreditPage = () => {
         onSubmit={handleEditTab}
         initialData={editingTab}
         entityType="creditTab"
+      />
+
+      <ConfirmationModal
+        isOpen={tabPendingDeletion !== null}
+        title="Удаление вкладки"
+        message={`Удалить вкладку «${tabPendingDeletion?.name ?? ""}»? Это действие нельзя отменить.`}
+        confirmText="Удалить"
+        cancelText="Отмена"
+        confirmColor="#dc2626"
+        isLoading={isDeletingTab}
+        error={deleteTabError}
+        onConfirm={handleDeleteTab}
+        onCancel={() => {
+          setTabPendingDeletion(null);
+          setDeleteTabError(null);
+        }}
       />
     </FilterAwarePageLayout>
   );

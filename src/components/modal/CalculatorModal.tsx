@@ -5,9 +5,10 @@ import TitleField from "../ui/Layouts/TitleLayout";
 import ExportButton from "../ui/Buttons/ExportButton";
 import { InputContainer } from "../Containers/InputComponents";
 import CustomInput from "../ui/fields/CustomInput";
-import CustomCalendar from "../ui/fields/CustomCalendar";
 import { jsPDF } from "jspdf";
 import html2canvas from "html2canvas";
+import { Document, Packer, Paragraph, TextRun } from "docx";
+import { saveAs } from "file-saver";
 import {
   loadCalculatorSettings,
   saveCalculatorSettings,
@@ -37,30 +38,11 @@ const getNextMonthDate = () => {
   return date;
 };
 
-interface CustomCalendarWrapperProps {
-  selectedDate: Date;
-  onChange: (date: Date) => void;
-}
-
-const CustomCalendarWrapper: React.FC<CustomCalendarWrapperProps> = ({
-  selectedDate,
-  onChange,
-}) => {
-  const [dateString, setDateString] = useState(
-    selectedDate.toISOString().split("T")[0]
-  );
-
-  const handleDateChange = (newDateString: string) => {
-    setDateString(newDateString);
-    onChange(new Date(newDateString));
-  };
-
-  return <CustomCalendar value={dateString} onChange={handleDateChange} />;
-};
-
 interface CalculatorModalProps {
   onClose: () => void;
 }
+
+type MarkupType = "percent" | "rubles";
 
 const CalculatorModal = ({ onClose }: CalculatorModalProps) => {
   const [settings, setSettings] = useState(() => loadCalculatorSettings());
@@ -77,6 +59,11 @@ const CalculatorModal = ({ onClose }: CalculatorModalProps) => {
       return next;
     });
   };
+  const handleMarkupTypeChange = (nextType: MarkupType) => {
+    if (nextType === markupType) return;
+    setMarkupType(nextType);
+    setFormData((prev) => ({ ...prev, percent: "" }));
+  };
   const [formData, setFormData] = useState({
     amount: "",
     months: settings.defaultMonths,
@@ -88,6 +75,9 @@ const CalculatorModal = ({ onClose }: CalculatorModalProps) => {
 
   const [displayAmount, setDisplayAmount] = useState("");
   const [displayInitial, setDisplayInitial] = useState("");
+  const [displayInitialPercent, setDisplayInitialPercent] = useState("");
+  const [markupType, setMarkupType] = useState<MarkupType>("percent");
+  const [exportFormat, setExportFormat] = useState<"pdf" | "word">("pdf");
 
   const [templates, setTemplates] = useState<CalculatorTemplate[]>(() =>
     loadCalculatorTemplates()
@@ -101,6 +91,7 @@ const CalculatorModal = ({ onClose }: CalculatorModalProps) => {
   };
 
   const handleApplyTemplate = (template: CalculatorTemplate) => {
+    setMarkupType(template.markupType ?? "percent");
     setFormData((prev) => ({
       ...prev,
       amount: template.amount,
@@ -114,6 +105,13 @@ const CalculatorModal = ({ onClose }: CalculatorModalProps) => {
     }));
     setDisplayAmount(template.amount ? formatMoney(template.amount) : "");
     setDisplayInitial(template.initial ? formatMoney(template.initial) : "");
+    const amount = Number(template.amount) || 0;
+    const initial = Number(template.initial) || 0;
+    setDisplayInitialPercent(
+      amount > 0 && initial > 0
+        ? ((initial / amount) * 100).toFixed(2).replace(/\.?0+$/, "")
+        : ""
+    );
   };
 
   const handleStartSavingTemplate = () => {
@@ -137,6 +135,7 @@ const CalculatorModal = ({ onClose }: CalculatorModalProps) => {
       months: formData.months,
       initial: formData.initial,
       percent: formData.percent,
+      markupType,
       round: formData.round,
       startDate: formData.startDate.toISOString(),
     };
@@ -180,18 +179,21 @@ const CalculatorModal = ({ onClose }: CalculatorModalProps) => {
       pdfContainer.style.width = "800px";
       pdfContainer.style.padding = "20px";
       pdfContainer.style.fontFamily = "Arial, sans-serif";
+      pdfContainer.style.fontSize = "12px";
+      pdfContainer.style.lineHeight = "1.35";
       pdfContainer.style.backgroundColor = "rgba(249, 250, 250, 1)";
       document.body.appendChild(pdfContainer);
 
       // Расчет дополнительной информации для режима month-percent
       const amount = parseFloat(formData.amount) || 0;
       const months = parseFloat(formData.months) || 1;
-      const percent = parseFloat(formData.percent) || 0;
+      const markup = parseFloat(formData.percent) || 0;
 
       let additionalInfoHtml = "";
 
       if (selectedMode === "month-percent") {
-        const monthlyOverpayment = amount * (percent / 100);
+        const monthlyOverpayment =
+          markupType === "percent" ? amount * (markup / 100) : markup;
         const totalOverpayment = monthlyOverpayment * months;
 
         additionalInfoHtml = `
@@ -204,7 +206,7 @@ const CalculatorModal = ({ onClose }: CalculatorModalProps) => {
         ">
           <h2 style="
             color: rgba(0, 125, 136, 1);
-            font-size: 18px;
+            font-size: 14px;
             margin-top: 0;
             margin-bottom: 15px;
             display: flex;
@@ -218,7 +220,7 @@ const CalculatorModal = ({ onClose }: CalculatorModalProps) => {
               margin-right: 10px;
               border-radius: 2px;
             "></span>
-            Детали расчёта (Процент за 1 месяц)
+            Детали расчёта (Надбавка за 1 месяц)
           </h2>
           <div style="display: grid; grid-template-columns: 1fr; gap: 10px;">
             <div style="display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #E5E7EB;">
@@ -248,7 +250,7 @@ const CalculatorModal = ({ onClose }: CalculatorModalProps) => {
       ">
         <h1 style="
           color: rgba(0, 125, 136, 1);
-          font-size: 24px;
+          font-size: 18px;
           margin-bottom: 5px;
           border-bottom: 2px solid rgba(37, 203, 161, 1);
           padding-bottom: 10px;
@@ -257,14 +259,14 @@ const CalculatorModal = ({ onClose }: CalculatorModalProps) => {
         </h1>
         <p style="
           color: #6B7280;
-          font-size: 14px;
+          font-size: 11px;
           margin: 0;
         ">
           Дата формирования: ${new Date().toLocaleDateString("ru-RU")}
         </p>
         <p style="
           color: #6B7280;
-          font-size: 14px;
+          font-size: 11px;
           margin: 10px 0 0 0;
         ">
           ${getCalculationModeLabel(selectedMode)}
@@ -282,7 +284,7 @@ const CalculatorModal = ({ onClose }: CalculatorModalProps) => {
       ">
         <h2 style="
           color: rgba(0, 125, 136, 1);
-          font-size: 18px;
+          font-size: 14px;
           margin-top: 0;
           margin-bottom: 15px;
           display: flex;
@@ -305,17 +307,15 @@ const CalculatorModal = ({ onClose }: CalculatorModalProps) => {
             } ₽</p>
             <p style="margin: 5px 0; color: #374151;"><strong>${
               selectedMode === "month-percent"
-                ? "Процент за 1 месяц:"
-                : "Надбавка:"
-            }</strong> ${formData.percent || "0"}%</p>
+                ? `Надбавка за 1 месяц, ${markupType === "percent" ? "%" : "₽"}:`
+                : `Надбавка, ${markupType === "percent" ? "%" : "₽"}:`
+            }</strong> ${formData.percent || "0"}${markupType === "percent" ? "%" : " ₽"}</p>
           </div>
           <div>
             <p style="margin: 5px 0; color: #374151;"><strong>Количество месяцев:</strong> ${
               formData.months || "0"
             }</p>
-            <p style="margin: 5px 0; color: #374151;"><strong>Начало выплат:</strong> ${formData.startDate.toLocaleDateString(
-              "ru-RU"
-            )}</p>
+            <p style="margin: 5px 0; color: #374151;"><strong>Первоначальный взнос:</strong> ${displayInitial || "0"} ₽ (${displayInitialPercent || "0"}%)</p>
           </div>
         </div>
       </div>
@@ -329,7 +329,7 @@ const CalculatorModal = ({ onClose }: CalculatorModalProps) => {
       ">
         <h2 style="
           color: rgba(0, 125, 136, 1);
-          font-size: 18px;
+          font-size: 14px;
           margin-top: 0;
           margin-bottom: 20px;
           display: flex;
@@ -366,6 +366,12 @@ const CalculatorModal = ({ onClose }: CalculatorModalProps) => {
             <span style="color: #374151;">Ежемесячный платёж</span>
             <span style="font-weight: 500; color: #111827;">${
               results.monthlyPayment
+            } ₽</span>
+          </div>
+          <div style="display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #E5E7EB;">
+            <span style="color: #374151;">Переплата</span>
+            <span style="font-weight: 500; color: #111827;">${
+              results.overpayment
             } ₽</span>
           </div>
           <div style="display: flex; justify-content: space-between; padding: 8px 0;">
@@ -463,12 +469,91 @@ const CalculatorModal = ({ onClose }: CalculatorModalProps) => {
     }
   };
 
+  const handleExportToWord = async () => {
+    try {
+      const line = (label: string, value: string) =>
+        new Paragraph({
+          spacing: { after: 80 },
+          children: [
+            new TextRun({ text: `${label}: `, bold: true, size: 20 }),
+            new TextRun({ text: value, size: 20 }),
+          ],
+        });
+      const document = new Document({
+        sections: [
+          {
+            children: [
+              new Paragraph({
+                spacing: { after: 160 },
+                children: [
+                  new TextRun({
+                    text: "Расчёт рассрочки",
+                    bold: true,
+                    size: 28,
+                  }),
+                ],
+              }),
+              line("Дата формирования", new Date().toLocaleDateString("ru-RU")),
+              line("Режим расчёта", getCalculationModeLabel(selectedMode)),
+              new Paragraph({
+                spacing: { before: 120, after: 100 },
+                children: [
+                  new TextRun({ text: "Входные данные", bold: true, size: 24 }),
+                ],
+              }),
+              line("Сумма рассрочки", `${displayAmount || "0"} ₽`),
+              line("Количество месяцев", formData.months || "0"),
+              line(
+                selectedMode === "month-percent"
+                  ? `Надбавка за 1 месяц, ${markupType === "percent" ? "%" : "₽"}`
+                  : `Надбавка, ${markupType === "percent" ? "%" : "₽"}`,
+                `${formData.percent || "0"}${markupType === "percent" ? "%" : " ₽"}`
+              ),
+              line(
+                "Первоначальный взнос",
+                `${displayInitial || "0"} ₽ (${displayInitialPercent || "0"}%)`
+              ),
+              new Paragraph({
+                spacing: { before: 120, after: 100 },
+                children: [
+                  new TextRun({ text: "Результаты расчёта", bold: true, size: 24 }),
+                ],
+              }),
+              line("Общая стоимость", `${results.totalAmount} ₽`),
+              line("Сумма долга", `${results.totalDebt} ₽`),
+              line("Ежемесячный платёж", `${results.monthlyPayment} ₽`),
+              line("Переплата", `${results.overpayment} ₽`),
+              line("Последний месяц оплаты", results.lastPaymentMonth),
+            ],
+          },
+        ],
+      });
+      const blob = await Packer.toBlob(document);
+      saveAs(
+        blob,
+        `Расчет_рассрочки_${new Date().toLocaleDateString("ru-RU")}.docx`
+      );
+    } catch (error) {
+      console.error("Ошибка при создании Word:", error);
+      alert("Произошла ошибка при экспорте в Word");
+    }
+  };
+
+  const handleExport = () =>
+    exportFormat === "word" ? handleExportToWord() : handleExportToPDF();
+
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
 
     if (name === "amount") {
       const numericValue = parseMoney(value);
       setDisplayAmount(formatMoney(numericValue.toString()));
+      const initial = Number(formData.initial) || 0;
+      setDisplayInitialPercent(
+        numericValue > 0 && initial > 0
+          ? ((initial / numericValue) * 100).toFixed(2).replace(/\.?0+$/, "")
+          : ""
+      );
       setFormData((prev) => ({
         ...prev,
         [name]: numericValue.toString(),
@@ -476,10 +561,26 @@ const CalculatorModal = ({ onClose }: CalculatorModalProps) => {
     } else if (name === "initial") {
       const numericValue = parseMoney(value);
       setDisplayInitial(formatMoney(numericValue.toString()));
+      const amount = Number(formData.amount) || 0;
+      setDisplayInitialPercent(
+        amount > 0 && numericValue > 0
+          ? ((numericValue / amount) * 100).toFixed(2).replace(/\.?0+$/, "")
+          : ""
+      );
       setFormData((prev) => ({
         ...prev,
         [name]: numericValue.toString(),
       }));
+    } else if (name === "initialPercent") {
+      const decimalValue = value.replace(/[^0-9.,]/g, "").replace(",", ".");
+      if (decimalValue.split(".")[1]?.length > 2) return;
+      const percentValue = Math.min(Number(decimalValue) || 0, 100);
+      const normalized = decimalValue === "" ? "" : String(percentValue);
+      const amount = Number(formData.amount) || 0;
+      const initial = amount * percentValue / 100;
+      setDisplayInitialPercent(normalized);
+      setDisplayInitial(initial > 0 ? formatMoney(initial.toFixed(0)) : "");
+      setFormData((prev) => ({ ...prev, initial: initial.toString() }));
     } else if (name === "percent") {
       const decimalValue = value.replace(/[^0-9.,]/g, "").replace(",", ".");
       const parts = decimalValue.split(".");
@@ -518,41 +619,36 @@ const CalculatorModal = ({ onClose }: CalculatorModalProps) => {
       const amount = parseFloat(formData.amount) || 0;
       const months = parseFloat(formData.months) || 1;
       const initial = parseFloat(formData.initial) || 0;
-      const percent = parseFloat(formData.percent) || 0;
+      const markup = parseFloat(formData.percent) || 0;
       const round = parseFloat(formData.round) || 50;
 
       let totalAmount = 0;
-      let overpayment = 0;
 
-      // Расчет в зависимости от выбранного режима
-      switch (selectedMode) {
-        case "standard":
-          // Стандартный режим: надбавка на всю сумму
-          totalAmount = amount * (1 + percent / 100);
-          overpayment = totalAmount - amount;
-          break;
-
-        case "after-initial":
-          // Надбавка после вычета первоначального взноса
-          const amountAfterInitial = amount - initial;
-          totalAmount = initial + amountAfterInitial * (1 + percent / 100);
-          overpayment = totalAmount - amount;
-          break;
-
-        case "month-percent":
-          // Процент за 1 месяц (умножается на количество месяцев)
-          const totalPercent = percent * months;
-          totalAmount = amount * (1 + totalPercent / 100);
-          overpayment = totalAmount - amount;
-          break;
-
-        default:
-          totalAmount = amount * (1 + percent / 100);
-          overpayment = totalAmount - amount;
+      if (markupType === "rubles") {
+        const totalMarkup =
+          selectedMode === "month-percent" ? markup * months : markup;
+        totalAmount = amount + totalMarkup;
+      } else {
+        switch (selectedMode) {
+          case "after-initial": {
+            const amountAfterInitial = Math.max(amount - initial, 0);
+            totalAmount = amount + amountAfterInitial * (markup / 100);
+            break;
+          }
+          case "month-percent":
+            totalAmount = amount * (1 + (markup * months) / 100);
+            break;
+          case "standard":
+          default:
+            totalAmount = amount * (1 + markup / 100);
+            break;
+        }
       }
 
       const roundedTotalAmount = roundUp(totalAmount, round);
-      const roundedOverpayment = roundUp(overpayment, round);
+      // Переплата всегда равна итоговой округлённой стоимости минус цена товара.
+      // Так итог, долг и переплата не расходятся между собой из-за округления.
+      const roundedOverpayment = Math.max(roundedTotalAmount - amount, 0);
       const totalDebt = roundedTotalAmount - initial;
       const roundedTotalDebt = roundUp(totalDebt, round);
       const monthlyPayment = roundedTotalDebt / months;
@@ -575,7 +671,7 @@ const CalculatorModal = ({ onClose }: CalculatorModalProps) => {
     };
 
     calculateResults();
-  }, [formData, selectedMode]);
+  }, [formData, markupType, selectedMode]);
 
   const handleCancel = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -586,7 +682,7 @@ const CalculatorModal = ({ onClose }: CalculatorModalProps) => {
     <ModalOverlay>
       <ModalContainer onClick={(e) => e.stopPropagation()}>
         <CancelButton onClick={handleCancel} />
-        <TitleField style={{ marginTop: 0, padding: "0 24px 0 24px", gap: 16 }}>
+        <CalculatorHeader>
           <TemplatesBar>
             <TemplatesLabel>Шаблоны:</TemplatesLabel>
             <TemplatesChips>
@@ -657,9 +753,19 @@ const CalculatorModal = ({ onClose }: CalculatorModalProps) => {
             </TemplatesChips>
           </TemplatesBar>
           <div style={{ marginLeft: "auto", display: "flex", gap: "8px" }}>
-            <ExportButton onClick={handleExportToPDF} />
+            <ExportFormatSelect
+              aria-label="Формат документа"
+              value={exportFormat}
+              onChange={(event) =>
+                setExportFormat(event.target.value as "pdf" | "word")
+              }
+            >
+              <option value="pdf">PDF</option>
+              <option value="word">Word</option>
+            </ExportFormatSelect>
+            <ExportButton onClick={handleExport} />
           </div>
-        </TitleField>
+        </CalculatorHeader>
         <ModalContent>
           <ModeSwitcher>
             {CALCULATION_MODE_OPTIONS.map((option) => (
@@ -704,7 +810,17 @@ const CalculatorModal = ({ onClose }: CalculatorModalProps) => {
 
               <InputRow>
                 <InputGroup>
-                  <Label>Первоначальный взнос, ₽</Label>
+                  <Label>Первоначальный взнос, %</Label>
+                  <InputContainer>
+                    <CustomInput
+                      name="initialPercent"
+                      value={displayInitialPercent}
+                      onChange={handleInputChange}
+                    />
+                  </InputContainer>
+                </InputGroup>
+                <InputGroup>
+                  <Label>Сумма первого взноса, ₽</Label>
                   <InputContainer>
                     <CustomInput
                       name="initial"
@@ -714,34 +830,38 @@ const CalculatorModal = ({ onClose }: CalculatorModalProps) => {
                     />
                   </InputContainer>
                 </InputGroup>
+              </InputRow>
+
+              <InputRow>
                 <InputGroup>
-                  <Label>
-                    {selectedMode === "month-percent"
-                      ? "Процент за 1 месяц, %"
-                      : "Надбавка, %"}
-                  </Label>
+                  <MarkupHeader>
+                    <Label>
+                      {selectedMode === "month-percent"
+                        ? `Надбавка за 1 месяц, ${markupType === "percent" ? "%" : "₽"}`
+                        : `Надбавка, ${markupType === "percent" ? "%" : "₽"}`}
+                    </Label>
+                    <MarkupTypeSwitch aria-label="Единица надбавки">
+                      <MarkupTypeButton
+                        type="button"
+                        $active={markupType === "percent"}
+                        onClick={() => handleMarkupTypeChange("percent")}
+                      >
+                        %
+                      </MarkupTypeButton>
+                      <MarkupTypeButton
+                        type="button"
+                        $active={markupType === "rubles"}
+                        onClick={() => handleMarkupTypeChange("rubles")}
+                      >
+                        ₽
+                      </MarkupTypeButton>
+                    </MarkupTypeSwitch>
+                  </MarkupHeader>
                   <InputContainer>
                     <CustomInput
                       name="percent"
                       value={formData.percent}
                       onChange={handleInputChange}
-                    />
-                  </InputContainer>
-                </InputGroup>
-              </InputRow>
-
-              <InputRow>
-                <InputGroup>
-                  <Label>Начало выплат</Label>
-                  <InputContainer>
-                    <CustomCalendarWrapper
-                      selectedDate={formData.startDate}
-                      onChange={(date) =>
-                        setFormData((prev) => ({
-                          ...prev,
-                          startDate: date,
-                        }))
-                      }
                     />
                   </InputContainer>
                 </InputGroup>
@@ -860,15 +980,22 @@ const ModalOverlay = styled.div`
   justify-content: center;
   align-items: center;
   z-index: 1000;
+
+  @media (max-width: 768px) {
+    align-items: flex-start;
+    overflow-y: auto;
+    padding: 8px 0;
+  }
 `;
 
 const ModalContainer = styled.div`
   position: relative;
   background-color: white;
   border-radius: 8px;
-  width: auto;
-  max-width: 90vw;
-  min-width: min(800px, calc(100vw - 32px));
+  width: min(1120px, calc(100vw - 32px));
+  max-width: none;
+  min-width: 0;
+  box-sizing: border-box;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
   padding: 30px;
   max-height: 95vh;
@@ -876,8 +1003,14 @@ const ModalContainer = styled.div`
   -webkit-overflow-scrolling: touch;
 
   @media (max-width: 600px) {
+    width: calc(100vw - 16px);
+    min-width: 0;
+    max-width: none;
+    max-height: none;
+    box-sizing: border-box;
     padding: 16px;
     border-radius: 8px;
+    overflow-x: hidden;
   }
 
   &.modal-container-for-export {
@@ -888,8 +1021,30 @@ const ModalContainer = styled.div`
   }
 `;
 
+const CalculatorHeader = styled(TitleField)`
+  margin-top: 0;
+  padding: 0 24px;
+  gap: 16px;
+
+  @media (max-width: 768px) {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 0 32px 0 0;
+    gap: 12px;
+
+    & > div:last-child {
+      width: 100%;
+      margin-left: 0 !important;
+    }
+  }
+`;
+
 const ModalContent = styled.div`
   padding: 16px 24px 20px;
+
+  @media (max-width: 768px) {
+    padding: 16px 0 20px;
+  }
 `;
 
 const ModeSwitcher = styled.div`
@@ -900,6 +1055,10 @@ const ModeSwitcher = styled.div`
   margin-bottom: 16px;
   padding-bottom: 16px;
   border-bottom: 1px solid #e5e7eb;
+
+  @media (max-width: 768px) {
+    flex-direction: column;
+  }
 `;
 
 const ModeCard = styled.button<{ $active: boolean }>`
@@ -942,6 +1101,11 @@ const ModeCardDescription = styled.span`
 const ColumnsContainer = styled.div`
   display: flex;
   gap: 20px;
+
+  @media (max-width: 1024px) {
+    flex-direction: column;
+    width: 100%;
+  }
 `;
 
 const TemplatesBar = styled.div`
@@ -950,6 +1114,11 @@ const TemplatesBar = styled.div`
   gap: 12px;
   flex: 1;
   min-width: 0;
+
+  @media (max-width: 768px) {
+    align-items: flex-start;
+    flex-direction: column;
+  }
 `;
 
 const TemplatesLabel = styled.span`
@@ -1078,7 +1247,13 @@ const InputsColumn = styled.div`
   display: flex;
   flex-direction: column;
   gap: 14px;
-  width: 800px;
+  width: auto;
+  min-width: 0;
+
+  @media (max-width: 768px) {
+    width: 100%;
+    min-width: 0;
+  }
 
   /* Единый вид всех полей: высоту не фиксируем жёстко, иначе поле даты
      (обёртка CustomCalendar с собственным padding) расходится по высоте
@@ -1091,14 +1266,27 @@ const InputsColumn = styled.div`
 const InputRow = styled.div`
   display: flex;
   gap: 32px;
+
+  @media (max-width: 600px) {
+    flex-direction: column;
+    gap: 12px;
+  }
 `;
 
 const InputGroup = styled.div`
   flex: 1;
+  min-width: 0;
 `;
 
 const ResultsColumn = styled.div`
   flex: 0.6;
+  min-width: 300px;
+
+  @media (max-width: 1024px) {
+    flex: none;
+    width: 100%;
+    min-width: 0;
+  }
 `;
 
 const ResultsContainer = styled.div`
@@ -1115,6 +1303,13 @@ const ResultsContainer = styled.div`
   padding: 30px;
   max-height: 320px;
   gap: 15px;
+  box-sizing: border-box;
+
+  @media (max-width: 768px) {
+    width: 100%;
+    max-height: none;
+    padding: 20px 16px;
+  }
 `;
 
 const Label = styled.label`
@@ -1122,6 +1317,47 @@ const Label = styled.label`
   color: #333;
   font-weight: 500;
   text-align: left;
+`;
+
+const MarkupHeader = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+`;
+
+const MarkupTypeSwitch = styled.div`
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 7px;
+  background: #f1f3f5;
+`;
+
+const MarkupTypeButton = styled.button<{ $active: boolean }>`
+  min-width: 32px;
+  height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 5px;
+  background: ${({ $active }) => ($active ? "#ffffff" : "transparent")};
+  color: ${({ $active }) => ($active ? "#007d88" : "#6b7280")};
+  box-shadow: ${({ $active }) =>
+    $active ? "0 1px 3px rgba(15, 23, 42, 0.14)" : "none"};
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+`;
+
+const ExportFormatSelect = styled.select`
+  height: 40px;
+  padding: 0 30px 0 12px;
+  border: 1px solid #d9dee5;
+  border-radius: 8px;
+  background: #fff;
+  color: #50555c;
+  font: inherit;
+  cursor: pointer;
 `;
 
 const ResultTitle = styled.h3`

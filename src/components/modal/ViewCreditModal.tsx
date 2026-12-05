@@ -44,6 +44,7 @@ import PaymentConfirmationGenerator from "../../utils/doxcUtils/paymentConfirmat
 import paymentService from "../../api/services/paymentService";
 import noteService from "../../api/services/noteService";
 import NewPaymentModal from "./NewPaymentModal";
+import type { CreatePaymentRequest } from "../../api/types/payment";
 import EditScheduleDateModal from "./EditScheduleDateModal";
 import { sendWhatsAppMessage } from "../../utils/sendWhatsAppMessage";
 import { formatPhoneHref } from "../../utils/phoneUtils";
@@ -899,37 +900,16 @@ const ViewCreditModal: React.FC<ViewCreditModalProps> = ({
     }
   };
 
-  const handleSavePayment = async (paymentData: {
-    paymentDate: string;
-    principalAmount: number;
-    paymentMethod: "cash" | "card";
-    bankCardId?: number;
-  }) => {
-    try {
-      if (!creditData) return;
+  const handleSavePayment = async (paymentData: CreatePaymentRequest) => {
+    if (!creditData) return null;
 
-      const paymentRequest = {
-        creditId: creditData.id,
-        paymentAmount: paymentData.principalAmount,
-        datePayment: paymentData.paymentDate,
-        type: paymentData.paymentMethod,
-        bankCardId: paymentData.bankCardId,
-      };
+    const result = await createPayment(paymentData);
+    if (!result) return null;
 
-      const result = await createPayment(paymentRequest);
-
-      // Перезагружаем данные после успешного платежа
-      await loadPayments();
-      await loadSchedules();
-
-      setIsPaymentModalOpen(false);
-      setSelectedScheduleForPayment(null);
-
-      return result;
-    } catch (error) {
-      console.error("Ошибка при сохранении платежа:", error);
-      throw error;
-    }
+    // Перезагружаем данные после успешного платежа
+    await loadPayments();
+    await loadSchedules();
+    return result;
   };
 
   const handlePrintReceipt = async (paymentId: number) => {
@@ -2656,10 +2636,19 @@ const ModalOverlay = styled.div<{ isOpen: boolean }>`
   justify-content: center;
   z-index: 1000;
   color: black;
+  padding: 10px;
+  box-sizing: border-box;
+
+  @media (max-width: 768px) {
+    padding: 0;
+    align-items: stretch;
+  }
 `;
 
 const ModalWrapper = styled.div`
-  margin: 10px;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
 `;
 
 const PaymentNoteOverlay = styled.div<{ isOpen: boolean }>`
@@ -2812,12 +2801,15 @@ const ModalContent = styled.div`
   overflow-y: auto;
   overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
+  box-sizing: border-box;
+  max-width: 100%;
 
   @media (max-width: 768px) {
-    width: calc(100vw - 16px);
-    height: 95vh;
+    width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
     padding: 12px;
-    border-radius: 8px;
+    border-radius: 0;
   }
 `;
 
