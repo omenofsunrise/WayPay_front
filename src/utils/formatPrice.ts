@@ -51,6 +51,10 @@ export function formatMoney(
     : formattedNumber;
 }
 
+export function formatInvestorCash(balance?: number | null): string {
+  return balance == null ? "-" : formatMoney(balance.toString());
+}
+
 /**
  * Парсит денежную строку в число с десятичными знаками
  * @param {string} priceString - Строка с денежным значением (например "1 000,50" или "1,000.50")

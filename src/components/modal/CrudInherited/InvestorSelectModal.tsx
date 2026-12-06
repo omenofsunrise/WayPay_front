@@ -6,7 +6,7 @@ import useInvestor from '../../../api/hooks/useInvestor';
 import useInvestorPool from '../../../api/hooks/useInvestorPool';
 import Pagination from '../../ui/fields/CustomPagination';
 import styled from 'styled-components';
-import { formatMoney } from '../../../utils/formatPrice';
+import { formatInvestorCash, formatMoney } from '../../../utils/formatPrice';
 import { formatPhoneHref } from '../../../utils/phoneUtils';
 import PhoneLink from '../../ui/links/PhoneLink';
 import { isOwnCashInvestorName } from '../../../utils/investorUtils';
@@ -209,7 +209,7 @@ const InvestorSelectModal = ({
       investor.phoneNumber ? <PhoneLink href={formatPhoneHref(investor.phoneNumber)}>{investor.phoneNumber}</PhoneLink> : '',
       investor.investorPie.toString() + "%",
       investor.isBlocked?.toString() || 'false',
-      formatMoney(investor.balance.toString()),
+      formatInvestorCash(investor.balance),
     ];
 
     return shouldHideCash ? row.filter((_, index) => index !== 5) : row;

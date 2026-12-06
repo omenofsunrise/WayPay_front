@@ -5,7 +5,7 @@ import ModalInfoTitle from '../../ui/Text/ModalInfoTitle';
 import PhoneModalInput from '../../ui/fields/PhoneModalInput';
 import { InputContainer, InputLabel, InputRow } from '../../Containers/InputComponents';
 import type { Investor } from '../../../api/types/investor';
-import { formatMoney, parseMoney } from '../../../utils/formatPrice';
+import { formatInvestorCash, parseMoney } from '../../../utils/formatPrice';
 import { useAuth } from '../../../сontext/AuthContext';
 import { formatPhoneHref } from '../../../utils/phoneUtils';
 import PhoneLink from '../../ui/links/PhoneLink';
@@ -476,7 +476,7 @@ const InvestorModal: React.FC<InvestorModalProps> = ({
                 <CustomInput
                   name="balance"
                   inputType="rubles"
-                  value={formatMoney(formData.balance.toString())}
+                  value={formatInvestorCash(initialData?.balance)}
                   disabled={true}
                 />
               </InputContainer>

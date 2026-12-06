@@ -9,7 +9,7 @@ import type { Investor, InvestorReport } from "../api/types/investor";
 import useInvestor from "../api/hooks/useInvestor";
 import { formatDate, formatExactDate } from "../utils/dateFormatter";
 import { formatPhoneHref } from "../utils/phoneUtils";
-import { formatMoney, parseMoney } from "../utils/formatPrice";
+import { formatInvestorCash, formatMoney, parseMoney } from "../utils/formatPrice";
 import PhoneLink from "../components/ui/links/PhoneLink";
 import investmentSvg from "../assets/ui/InvestorReport/investment.svg";
 import paymentIncomeSvg from "../assets/ui/InvestorReport/PaymentIncome.svg";
@@ -699,7 +699,7 @@ const InvestorsPoolPage = ({
     phoneNumber: string;
     investorPie: number;
     investmentAmount: number;
-    balance: number;
+    balance?: number | null;
     type?: "investor" | "pool";
   }) => {
     setSelectedInvestorForFilter({
@@ -1260,7 +1260,7 @@ const InvestorsPoolPage = ({
 
                         ${createCard(
                           balanceSvg,
-                          formatMoney(report.balance.toString()),
+                          formatInvestorCash(report.balance),
                           "Касса"
                         )}
                         
@@ -1782,7 +1782,7 @@ const InvestorsPoolPage = ({
         <IconContainer>
           <Icon src={balanceSvg} alt="Balance" />
         </IconContainer>
-        <ReportValue>{formatMoney(report.balance.toString())}</ReportValue>
+        <ReportValue>{formatInvestorCash(report.balance)}</ReportValue>
         <ReportLabel>Касса</ReportLabel>
       </ReportCard>
 

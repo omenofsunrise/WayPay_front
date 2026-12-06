@@ -11,7 +11,7 @@ export interface Investor {
   investorPie: number;
   pieInPool?: number;
   investmentAmount: number;
-  balance: number;
+  balance?: number | null;
   isCompany: boolean;
   isBlocked: boolean;
   isRemoved?: boolean;
@@ -46,7 +46,7 @@ export interface InvestorReport {
   activeCreditsAmount: number;
   investorIncome: number;
   selfIncome: number;
-  balance: number;
+  balance?: number | null;
   isCompany: boolean;
   delinquencyAmount: number;
   allSelfIncome: number;

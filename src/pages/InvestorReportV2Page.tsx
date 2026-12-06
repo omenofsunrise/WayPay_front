@@ -6,7 +6,7 @@ import CustomTitle from "../components/ui/Text/CustomTitle";
 import type { Investor, InvestorReport } from "../api/types/investor";
 import useInvestor from "../api/hooks/useInvestor";
 import { formatDate } from "../utils/dateFormatter";
-import { formatMoney, parseMoney } from "../utils/formatPrice";
+import { formatInvestorCash, formatMoney, parseMoney } from "../utils/formatPrice";
 import investmentSvg from "../assets/ui/InvestorReport/investment.svg";
 import paymentIncomeSvg from "../assets/ui/InvestorReport/PaymentIncome.svg";
 import investorIncomeScg from "../assets/ui/InvestorReport/investorIncome.svg";
@@ -364,7 +364,7 @@ const InvestorReportV2Page = () => {
           <IconContainer>
             <Icon src={balanceSvg} alt="" />
           </IconContainer>
-          <ReportValue>{formatMoney(report.balance.toString())}</ReportValue>
+          <ReportValue>{formatInvestorCash(report.balance)}</ReportValue>
           <ReportLabel>Касса</ReportLabel>
         </ReportCard>
         <ReportCard>
@@ -414,7 +414,7 @@ const InvestorReportV2Page = () => {
     inv.fullName,
     inv.phoneNumber,
     formatMoney(inv.investmentAmount.toString()),
-    formatMoney(inv.balance.toString()),
+    formatInvestorCash(inv.balance),
     `${inv.investorPie}%`,
     inv.currentIncome != null
       ? formatMoney(String(inv.currentIncome))
@@ -672,7 +672,7 @@ const InvestorReportV2Page = () => {
           onPayoutSourceChange={setPayoutSource}
           firstContribution={null}
           maxAmount={selectedInvestor?.currentIncome || 0}
-          balance={selectedInvestor?.balance || 0}
+          balance={selectedInvestor ? selectedInvestor.balance ?? null : undefined}
           isLoading={isPayoutsLoading}
           currentIncome={selectedInvestor?.currentIncome || 0}
           investorIncome={

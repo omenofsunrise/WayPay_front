@@ -8,7 +8,7 @@ import type { Investor, InvestorReport } from "../api/types/investor";
 import useInvestor from "../api/hooks/useInvestor";
 import CustomSelect from "../components/ui/fields/CustomSelect";
 import { formatDate } from "../utils/dateFormatter";
-import { formatMoney, parseMoney } from "../utils/formatPrice";
+import { formatInvestorCash, formatMoney, parseMoney } from "../utils/formatPrice";
 import { formatPhoneHref } from "../utils/phoneUtils";
 import { PHONE_LINK_COLOR } from "../components/ui/links/PhoneLink";
 import ModalInfoTitle from "../components/ui/Text/ModalInfoTitle";
@@ -589,7 +589,7 @@ const InvestorReportPage = () => {
                         
                         ${createCard(
                           balanceSvg,
-                          formatMoney(report.balance.toString()),
+                          formatInvestorCash(report.balance),
                           "Касса"
                         )}
 
@@ -844,11 +844,9 @@ const InvestorReportPage = () => {
       return;
 
     const numericAmount = Number(payoutAmount.replace(/\D/g, ""));
-    let maxAllowedAmount = 0;
+    const maxAllowedAmount = report.balance;
 
-    maxAllowedAmount = report.balance;
-
-    if (numericAmount > maxAllowedAmount) {
+    if (maxAllowedAmount != null && numericAmount > maxAllowedAmount) {
       alert(
         `Нельзя выплатить больше чем ${formatMoney(
           maxAllowedAmount.toString()
@@ -1039,7 +1037,7 @@ const InvestorReportPage = () => {
         <IconContainer>
           <Icon src={balanceSvg} alt="Balance" />
         </IconContainer>
-        <ReportValue>{formatMoney(report.balance.toString())}</ReportValue>
+        <ReportValue>{formatInvestorCash(report.balance)}</ReportValue>
         <ReportLabel>Касса</ReportLabel>
       </ReportCard>
 
@@ -1491,7 +1489,7 @@ const InvestorReportPage = () => {
               ? (report?.investorIncome || 0) + (report?.selfIncome || 0)
               : report?.investorIncome || 0
           }
-          balance={report?.balance || 0}
+          balance={report ? report.balance ?? null : undefined}
           isLoading={isPayoutsLoading}
           currentIncome={
             report?.isCompany

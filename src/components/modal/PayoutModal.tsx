@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import styled from "styled-components";
 import CustomInput from "../ui/fields/CustomInput";
 import BaseModal from "./BASE/modalCRUBase";
-import { formatMoney } from "../../utils/formatPrice";
+import { formatInvestorCash, formatMoney } from "../../utils/formatPrice";
 import type { PayoutSource } from "../../api/types/investorPayout";
 
 interface PayoutModalProps {
@@ -301,10 +301,10 @@ const PayoutModal = ({
             )}
           </>
 
-          {balance != null && (
+          {balance !== undefined && (
             <IncomeItem>
               <IncomeLabel>Касса:</IncomeLabel>
-              <IncomeValue>{formatMoney(balance.toString())}</IncomeValue>
+              <IncomeValue>{formatInvestorCash(balance)}</IncomeValue>
             </IncomeItem>
           )}
         </IncomeInfo>

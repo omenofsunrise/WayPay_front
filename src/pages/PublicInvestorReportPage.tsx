@@ -6,7 +6,7 @@ import type {
   InvestorSharedCredit,
   InvestorSharedReportResponse,
 } from "../api/types/investorShare";
-import { formatMoney } from "../utils/formatPrice";
+import { formatInvestorCash, formatMoney } from "../utils/formatPrice";
 import { formatDate } from "../utils/dateFormatter";
 
 const money = (value?: number) => formatMoney((value ?? 0).toString());
@@ -121,7 +121,7 @@ const PublicInvestorReportPage = () => {
                   value={money(report.investment)}
                   accent
                 />
-                <Tile label="Баланс" value={money(report.balance)} accent />
+                <Tile label="Баланс" value={formatInvestorCash(report.balance)} accent />
                 <Tile
                   label="Общая сумма с прибылью"
                   value={money(report.investment + (report.balance ?? 0))}
