@@ -129,7 +129,9 @@ const PublicInvestorReportPage = () => {
                 {!hideInvestment && (
                   <Tile
                     label="Общая сумма с прибылью"
-                    value={money(report.investment + (report.balance ?? 0))}
+                    value={money(
+                      report.investment + report.investorPaymentIncome
+                    )}
                     accent
                   />
                 )}

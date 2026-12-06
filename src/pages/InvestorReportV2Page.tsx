@@ -375,7 +375,7 @@ const InvestorReportV2Page = () => {
           </IconContainer>
           <ReportValue>
             {formatMoney(
-              (report.investment + (report.balance ?? 0)).toString()
+              (report.investment + report.investorPaymentIncome).toString()
             )}
           </ReportValue>
           <ReportLabel>Общая сумма с прибылью</ReportLabel>

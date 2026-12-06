@@ -601,7 +601,7 @@ const InvestorReportPage = () => {
                           commonIncomeSvg,
                           formatMoney(
                             (
-                              report.investment + (report.balance ?? 0)
+                              report.investment + report.investorPaymentIncome
                             ).toString()
                           ),
                           "Общая сумма с прибылью"
@@ -1052,7 +1052,7 @@ const InvestorReportPage = () => {
           </IconContainer>
           <ReportValue>
             {formatMoney(
-              (report.investment + (report.balance ?? 0)).toString()
+              (report.investment + report.investorPaymentIncome).toString()
             )}
           </ReportValue>
           <ReportLabel>Общая сумма с прибылью</ReportLabel>
