@@ -672,7 +672,7 @@ const InvestorReportV2Page = () => {
           onSubmit={handlePayoutSubmit}
           investorName={selectedInvestorLabel}
           investment={selectedInvestor?.investmentAmount || 0}
-          hideInvestment={shouldHideInvestorInvestment(selectedInvestor, cashAccountingEnabled)}
+          ownCashAccountingDisabled={shouldHideInvestorInvestment(selectedInvestor, cashAccountingEnabled)}
           payoutSource={payoutSource}
           onPayoutSourceChange={setPayoutSource}
           firstContribution={null}

@@ -2318,7 +2318,7 @@ const InvestorsPoolPage = ({
               : null
           }
           investment={selectedInvestorForPayout?.investmentAmount || 0}
-          hideInvestment={shouldHideInvestorInvestment(selectedInvestorForPayout, cashAccountingEnabled)}
+          ownCashAccountingDisabled={shouldHideInvestorInvestment(selectedInvestorForPayout, cashAccountingEnabled)}
           firstContribution={
             selectedInvestorForPayout?.firstContribution || null
           }

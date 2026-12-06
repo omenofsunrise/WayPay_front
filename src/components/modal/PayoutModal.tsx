@@ -22,7 +22,7 @@ interface PayoutModalProps {
   payoutSource: PayoutSource;
   onPayoutSourceChange?: (source: PayoutSource) => void;
   investment?: number | null;
-  hideInvestment?: boolean;
+  ownCashAccountingDisabled?: boolean;
   firstContribution?: number | null;
   isCompany: boolean;
   investorName?: string;
@@ -43,7 +43,7 @@ const PayoutModal = ({
   investorIncome,
   selfIncome,
   investment,
-  hideInvestment = false,
+  ownCashAccountingDisabled = false,
   firstContribution,
   payoutSource,
   onPayoutSourceChange,
@@ -64,7 +64,7 @@ const PayoutModal = ({
     setWarning("");
 
     if (
-      investment != null &&
+      (ownCashAccountingDisabled || investment != null) &&
       currentIncome == null &&
       expectedIncome == null &&
       onPayoutSourceChange != null
@@ -80,6 +80,7 @@ const PayoutModal = ({
     currentIncome,
     expectedIncome,
     poolSelfIncome,
+    ownCashAccountingDisabled,
   ]);
 
   const formatNumber = (num: string): string => {
@@ -197,16 +198,14 @@ const PayoutModal = ({
         );
         return false;
       }
-    } else if (payoutSource === "investment") {
+    } else if (payoutSource === "investment" && !ownCashAccountingDisabled) {
       const maxInvestmentAmount = getMaxAmountForSource();
 
       if (numericAmount > maxInvestmentAmount) {
         setError(
-          hideInvestment
-            ? "Сумма превышает доступную инвестицию"
-            : `Сумма превышает доступную сумму ${formatMoney(
-                maxInvestmentAmount.toString()
-              )}`
+          `Сумма превышает доступную сумму ${formatMoney(
+            maxInvestmentAmount.toString()
+          )}`
         );
         return false;
       }
@@ -227,7 +226,10 @@ const PayoutModal = ({
   };
 
   const formattedAmount = amount ? formatNumber(amount) : "";
-  const maxSourceAmount = getMaxAmountForSource();
+  const maxSourceAmount =
+    ownCashAccountingDisabled && payoutSource === "investment"
+      ? null
+      : getMaxAmountForSource();
 
   if (!isOpen) return null;
 
@@ -258,7 +260,7 @@ const PayoutModal = ({
                 Из дохода
               </SourceButton>
             )}
-            {investment != null && investment > 0 && (
+            {(ownCashAccountingDisabled || (investment != null && investment > 0)) && (
               <SourceButton
                 $active={payoutSource === "investment"}
                 onClick={() => handleSourceChange("investment")}
@@ -272,7 +274,7 @@ const PayoutModal = ({
 
         <IncomeInfo>
           <>
-            {!hideInvestment && firstContribution != null && (
+            {!ownCashAccountingDisabled && firstContribution != null && (
               <IncomeItem>
                 <IncomeLabel>Первоначальная инвестиция:</IncomeLabel>
                 <IncomeValue>
@@ -281,7 +283,7 @@ const PayoutModal = ({
               </IncomeItem>
             )}
 
-            {!hideInvestment && investment != null && (
+            {!ownCashAccountingDisabled && investment != null && (
               <IncomeItem>
                 <IncomeLabel>Инвестиция:</IncomeLabel>
                 <IncomeValue>{formatMoney(investment.toString())}</IncomeValue>
@@ -320,7 +322,7 @@ const PayoutModal = ({
             onChange={handleAmountChange}
             placeholder={`Введите сумму выплаты из ${getSourceName()}`}
           />
-          {(!hideInvestment || payoutSource !== "investment") && (
+          {maxSourceAmount != null && (
             <AmountHint>
               Максимально доступно: {formatMoney(maxSourceAmount.toString())}
             </AmountHint>

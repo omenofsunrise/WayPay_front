@@ -1485,7 +1485,7 @@ const InvestorReportPage = () => {
           onAmountChange={setPayoutAmount}
           onSubmit={handlePayoutSubmit}
           investment={report?.investment || 0}
-          hideInvestment={hideInvestment}
+          ownCashAccountingDisabled={hideInvestment}
           payoutSource={payoutSource}
           onPayoutSourceChange={setPayoutSource}
           firstContribution={currentInvestor?.firstContribution || null}
