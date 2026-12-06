@@ -203,11 +203,13 @@ const CompanyPage = () => {
   const incrementCredits = authInfo?.employee.incrementCreditName ?? false;
   const includeFirstPaymentInProfit =
     authInfo?.employee.includeFirstPaymentInProfit ?? false;
+  const investorCashAccountingEnabled =
+    authInfo?.employee.investorCashAccountingEnabled ?? true;
   const [isSavingSetting, setIsSavingSetting] = useState(false);
+  const [isSavingInvestorCashAccounting, setIsSavingInvestorCashAccounting] =
+    useState(false);
 
-  // Шаг округления меняет только директор компании, поэтому остальным поле
-  // не показываем. Суперадмин — служебная роль, ему тоже можно.
-  const canEditRoundingStep = hasRole("директор") || hasRole("суперадмин");
+  const canEditCompanySettings = hasRole("директор") || hasRole("суперадмин");
   const savedRoundingStep = authInfo?.employee.roundingStep ?? 50;
   // Держим строкой: иначе стёртое поле превращается в 0 и к нему прилипает
   // следующая цифра.
@@ -425,6 +427,30 @@ const CompanyPage = () => {
         addToast("error", "Не удалось изменить учёт первого взноса");
       } finally {
         setIsSavingSetting(false);
+      }
+    },
+    [addToast, refresh]
+  );
+
+  const handleInvestorCashAccountingChange = useCallback(
+    async (checked: boolean) => {
+      setIsSavingInvestorCashAccounting(true);
+      try {
+        await companyService.updateSettings(
+          "investor_cash_accounting",
+          checked ? "on" : "off"
+        );
+        await refresh();
+        addToast(
+          "success",
+          checked
+            ? "Учёт собственной кассы включён"
+            : "Учёт собственной кассы выключен"
+        );
+      } catch {
+        addToast("error", "Не удалось изменить учёт собственной кассы");
+      } finally {
+        setIsSavingInvestorCashAccounting(false);
       }
     },
     [addToast, refresh]
@@ -715,7 +741,7 @@ const CompanyPage = () => {
               </SettingControl>
             </SettingsSection>
 
-            {canEditRoundingStep && (
+            {canEditCompanySettings && (
               <SettingsSection>
                 <SettingContent>
                   <SettingIcon>
@@ -735,6 +761,34 @@ const CompanyPage = () => {
                     {isSavingSetting
                       ? "Сохранение..."
                       : includeFirstPaymentInProfit
+                      ? "Включено"
+                      : "Выключено"}
+                  </SettingStatus>
+                </SettingControl>
+              </SettingsSection>
+            )}
+
+            {canEditCompanySettings && (
+              <SettingsSection>
+                <SettingContent>
+                  <SettingIcon>
+                    <PaymentApprovalIcon />
+                  </SettingIcon>
+                  <SettingText>
+                    <SettingName>Учитывать собственную кассу</SettingName>
+                  </SettingText>
+                </SettingContent>
+                <SettingControl>
+                  <ToggleSwitch
+                    aria-label="Учитывать собственную кассу"
+                    checked={investorCashAccountingEnabled}
+                    onChange={handleInvestorCashAccountingChange}
+                    disabled={isSavingInvestorCashAccounting}
+                  />
+                  <SettingStatus $enabled={investorCashAccountingEnabled}>
+                    {isSavingInvestorCashAccounting
+                      ? "Сохранение..."
+                      : investorCashAccountingEnabled
                       ? "Включено"
                       : "Выключено"}
                   </SettingStatus>
@@ -856,7 +910,7 @@ const CompanyPage = () => {
               </SettingsSection>
             )}
 
-            {canEditRoundingStep && (
+            {canEditCompanySettings && (
               <SettingsSection>
                 <SettingContent>
                   <SettingIcon>

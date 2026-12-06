@@ -28,6 +28,7 @@ class CompanyService {
       | "payment_acceptence"
       | "increment_credit_name"
       | "action_log"
+      | "investor_cash_accounting"
       | "include_first_payment_in_profit",
     action: "on" | "off" | "set",
     value?: number

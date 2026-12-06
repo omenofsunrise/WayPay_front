@@ -66,6 +66,7 @@ export interface AuthInfo {
     paymentMethodEnabled?: boolean;
     investorShareEnabled?: boolean;
     actionLogEnabled?: boolean;
+    investorCashAccountingEnabled?: boolean;
     /** Считать первый взнос фактически полученной прибылью компании. */
     includeFirstPaymentInProfit?: boolean;
   };

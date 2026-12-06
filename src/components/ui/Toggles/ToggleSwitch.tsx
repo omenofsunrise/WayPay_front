@@ -5,6 +5,7 @@ interface ToggleSwitchProps {
   checked: boolean;
   onChange: (checked: boolean) => void;
   disabled?: boolean;
+  "aria-label"?: string;
 }
 
 /**
@@ -53,6 +54,7 @@ const ToggleSwitch: React.FC<ToggleSwitchProps> = ({
   checked,
   onChange,
   disabled,
+  "aria-label": ariaLabel,
 }) => {
   const handleChange = () => {
     if (!disabled) {
@@ -63,6 +65,7 @@ const ToggleSwitch: React.FC<ToggleSwitchProps> = ({
   return (
     <Track $checked={checked} $disabled={disabled}>
       <HiddenCheckbox
+        aria-label={ariaLabel}
         checked={checked}
         onChange={handleChange}
         disabled={disabled}
