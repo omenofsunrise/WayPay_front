@@ -6,6 +6,7 @@ import type {
   InvestorSharedCredit,
   InvestorSharedReportResponse,
 } from "../api/types/investorShare";
+import { shouldHideInvestorInvestment } from "../utils/investorUtils";
 import { formatInvestorCash, formatMoney } from "../utils/formatPrice";
 import { formatDate } from "../utils/dateFormatter";
 
@@ -61,6 +62,7 @@ const PublicInvestorReportPage = () => {
   }, [token, getSharedReport]);
 
   const report = data?.report;
+  const hideInvestment = shouldHideInvestorInvestment(report);
   const hasMoreCredits = credits.length < totalCredits;
 
   const loadMoreCredits = async () => {
@@ -116,17 +118,21 @@ const PublicInvestorReportPage = () => {
             <Card>
               <CardTitle>Касса</CardTitle>
               <Grid>
-                <Tile
-                  label="Инвестиция"
-                  value={money(report.investment)}
-                  accent
-                />
+                {!hideInvestment && (
+                  <Tile
+                    label="Инвестиция"
+                    value={money(report.investment)}
+                    accent
+                  />
+                )}
                 <Tile label="Баланс" value={formatInvestorCash(report.balance)} accent />
-                <Tile
-                  label="Общая сумма с прибылью"
-                  value={money(report.investment + (report.balance ?? 0))}
-                  accent
-                />
+                {!hideInvestment && (
+                  <Tile
+                    label="Общая сумма с прибылью"
+                    value={money(report.investment + (report.balance ?? 0))}
+                    accent
+                  />
+                )}
                 <Tile
                   label="Активных договоров"
                   value={String(report.activeCreditsAmount ?? 0)}

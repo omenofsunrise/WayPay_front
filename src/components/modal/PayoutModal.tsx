@@ -22,6 +22,7 @@ interface PayoutModalProps {
   payoutSource: PayoutSource;
   onPayoutSourceChange?: (source: PayoutSource) => void;
   investment?: number | null;
+  hideInvestment?: boolean;
   firstContribution?: number | null;
   isCompany: boolean;
   investorName?: string;
@@ -42,6 +43,7 @@ const PayoutModal = ({
   investorIncome,
   selfIncome,
   investment,
+  hideInvestment = false,
   firstContribution,
   payoutSource,
   onPayoutSourceChange,
@@ -200,9 +202,11 @@ const PayoutModal = ({
 
       if (numericAmount > maxInvestmentAmount) {
         setError(
-          `Сумма превышает доступную сумму ${formatMoney(
-            maxInvestmentAmount.toString()
-          )}`
+          hideInvestment
+            ? "Сумма превышает доступную инвестицию"
+            : `Сумма превышает доступную сумму ${formatMoney(
+                maxInvestmentAmount.toString()
+              )}`
         );
         return false;
       }
@@ -268,7 +272,7 @@ const PayoutModal = ({
 
         <IncomeInfo>
           <>
-            {firstContribution != null && (
+            {!hideInvestment && firstContribution != null && (
               <IncomeItem>
                 <IncomeLabel>Первоначальная инвестиция:</IncomeLabel>
                 <IncomeValue>
@@ -277,7 +281,7 @@ const PayoutModal = ({
               </IncomeItem>
             )}
 
-            {investment != null && (
+            {!hideInvestment && investment != null && (
               <IncomeItem>
                 <IncomeLabel>Инвестиция:</IncomeLabel>
                 <IncomeValue>{formatMoney(investment.toString())}</IncomeValue>
@@ -316,9 +320,11 @@ const PayoutModal = ({
             onChange={handleAmountChange}
             placeholder={`Введите сумму выплаты из ${getSourceName()}`}
           />
-          <AmountHint>
-            Максимально доступно: {formatMoney(maxSourceAmount.toString())}
-          </AmountHint>
+          {(!hideInvestment || payoutSource !== "investment") && (
+            <AmountHint>
+              Максимально доступно: {formatMoney(maxSourceAmount.toString())}
+            </AmountHint>
+          )}
         </InputContainer>
 
         {error && <ErrorMessage>{error}</ErrorMessage>}

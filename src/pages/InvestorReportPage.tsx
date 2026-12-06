@@ -8,6 +8,7 @@ import type { Investor, InvestorReport } from "../api/types/investor";
 import useInvestor from "../api/hooks/useInvestor";
 import CustomSelect from "../components/ui/fields/CustomSelect";
 import { formatDate } from "../utils/dateFormatter";
+import { shouldHideInvestorInvestment } from "../utils/investorUtils";
 import { formatInvestorCash, formatMoney, parseMoney } from "../utils/formatPrice";
 import { formatPhoneHref } from "../utils/phoneUtils";
 import { PHONE_LINK_COLOR } from "../components/ui/links/PhoneLink";
@@ -81,10 +82,12 @@ const InvestorReportPage = () => {
     getCreditsByInvestorId,
     isLoading: isCreditsLoading,
   } = useCredit();
-  const { hasRole } = useAuth();
+  const { authInfo, hasRole } = useAuth();
+  const cashAccountingEnabled = authInfo?.employee?.investorCashAccountingEnabled;
   const [investors, setInvestors] = useState<Investor[]>([]);
   const [selectedInvestorId, setSelectedInvestorId] = useState<string>("");
   const [report, setReport] = useState<InvestorReport | null>(null);
+  const hideInvestment = shouldHideInvestorInvestment(report, cashAccountingEnabled);
   const [isLoading, setIsLoading] = useState(false);
   const [isPayoutModalOpen, setIsPayoutModalOpen] = useState(false);
   const [payoutAmount, setPayoutAmount] = useState<string>("");
@@ -383,6 +386,7 @@ const InvestorReportPage = () => {
     currentInvestor: Investor | null,
     payouts: InvestorPayout[]
   ) => {
+    const hideReportInvestment = shouldHideInvestorInvestment(report, cashAccountingEnabled);
     return new Promise<Blob>(async (resolve, reject) => {
       const pdfContainer = document.createElement("div");
       pdfContainer.style.position = "absolute";
@@ -547,7 +551,7 @@ const InvestorReportPage = () => {
                         Финансовая информация
                     </h2>
                     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px;">
-                        ${createCard(
+                        ${hideReportInvestment ? "" : createCard(
                           investmentSvg,
                           formatMoney(report.investment.toString()),
                           "Инвестиция"
@@ -593,7 +597,7 @@ const InvestorReportPage = () => {
                           "Касса"
                         )}
 
-                        ${createCard(
+                        ${hideReportInvestment ? "" : createCard(
                           commonIncomeSvg,
                           formatMoney(
                             (
@@ -815,9 +819,7 @@ const InvestorReportPage = () => {
           }`,
           text: `Финансовый отчет по инвестору ${
             currentInvestor.nickname || currentInvestor.fullName
-          }. Инвестиция: ${formatMoney(
-            report.investment.toString()
-          )}, Доход: ${formatMoney(report.investorIncome.toString())}`,
+          }. ${hideInvestment ? "" : `Инвестиция: ${formatMoney(report.investment.toString())}, `}Доход: ${formatMoney(report.investorIncome.toString())}`,
           url: window.location.href,
         });
       } else {
@@ -1001,13 +1003,15 @@ const InvestorReportPage = () => {
 
   const renderGeneralCards = () => (
     <>
-      <ReportCard>
-        <IconContainer>
-          <Icon src={investmentSvg} alt="Investment" />
-        </IconContainer>
-        <ReportValue>{formatMoney(report.investment.toString())}</ReportValue>
-        <ReportLabel>Инвестиция</ReportLabel>
-      </ReportCard>
+      {!hideInvestment && (
+        <ReportCard>
+          <IconContainer>
+            <Icon src={investmentSvg} alt="Investment" />
+          </IconContainer>
+          <ReportValue>{formatMoney(report.investment.toString())}</ReportValue>
+          <ReportLabel>Инвестиция</ReportLabel>
+        </ReportCard>
+      )}
 
       <ReportCard>
         <IconContainer>
@@ -1041,17 +1045,19 @@ const InvestorReportPage = () => {
         <ReportLabel>Касса</ReportLabel>
       </ReportCard>
 
-      <ReportCard>
-        <IconContainer>
-          <Icon src={commonIncomeSvg} alt="Total with profit" />
-        </IconContainer>
-        <ReportValue>
-          {formatMoney(
-            (report.investment + (report.balance ?? 0)).toString()
-          )}
-        </ReportValue>
-        <ReportLabel>Общая сумма с прибылью</ReportLabel>
-      </ReportCard>
+      {!hideInvestment && (
+        <ReportCard>
+          <IconContainer>
+            <Icon src={commonIncomeSvg} alt="Total with profit" />
+          </IconContainer>
+          <ReportValue>
+            {formatMoney(
+              (report.investment + (report.balance ?? 0)).toString()
+            )}
+          </ReportValue>
+          <ReportLabel>Общая сумма с прибылью</ReportLabel>
+        </ReportCard>
+      )}
 
       <ReportCard>
         <IconContainer>
@@ -1479,6 +1485,7 @@ const InvestorReportPage = () => {
           onAmountChange={setPayoutAmount}
           onSubmit={handlePayoutSubmit}
           investment={report?.investment || 0}
+          hideInvestment={hideInvestment}
           payoutSource={payoutSource}
           onPayoutSourceChange={setPayoutSource}
           firstContribution={currentInvestor?.firstContribution || null}

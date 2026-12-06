@@ -6,6 +6,7 @@ import CustomTitle from "../components/ui/Text/CustomTitle";
 import type { Investor, InvestorReport } from "../api/types/investor";
 import useInvestor from "../api/hooks/useInvestor";
 import { formatDate } from "../utils/dateFormatter";
+import { shouldHideInvestorInvestment } from "../utils/investorUtils";
 import { formatInvestorCash, formatMoney, parseMoney } from "../utils/formatPrice";
 import investmentSvg from "../assets/ui/InvestorReport/investment.svg";
 import paymentIncomeSvg from "../assets/ui/InvestorReport/PaymentIncome.svg";
@@ -62,7 +63,8 @@ const InvestorReportV2Page = () => {
     makeAction: makeContributionAction,
   } = useInvestorContribution();
 
-  const { hasRole } = useAuth();
+  const { authInfo, hasRole } = useAuth();
+  const cashAccountingEnabled = authInfo?.employee?.investorCashAccountingEnabled;
 
   const [investors, setInvestors] = useState<Investor[]>([]);
   const [selectedInvestorId, setSelectedInvestorId] = useState<string>("");
@@ -413,7 +415,9 @@ const InvestorReportV2Page = () => {
     inv.nickname || "—",
     inv.fullName,
     inv.phoneNumber,
-    formatMoney(inv.investmentAmount.toString()),
+    shouldHideInvestorInvestment(inv, cashAccountingEnabled)
+      ? "-"
+      : formatMoney(inv.investmentAmount.toString()),
     formatInvestorCash(inv.balance),
     `${inv.investorPie}%`,
     inv.currentIncome != null
@@ -668,6 +672,7 @@ const InvestorReportV2Page = () => {
           onSubmit={handlePayoutSubmit}
           investorName={selectedInvestorLabel}
           investment={selectedInvestor?.investmentAmount || 0}
+          hideInvestment={shouldHideInvestorInvestment(selectedInvestor, cashAccountingEnabled)}
           payoutSource={payoutSource}
           onPayoutSourceChange={setPayoutSource}
           firstContribution={null}

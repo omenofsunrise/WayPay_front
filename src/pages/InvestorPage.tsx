@@ -15,6 +15,7 @@ import useExport from '../api/hooks/useExport';
 import type { Investor, InvestorParams } from '../api/types/investor';
 import investorService from '../api/services/investorService';
 import useInvestor from '../api/hooks/useInvestor';
+import { shouldHideInvestorInvestment } from "../utils/investorUtils";
 import { formatInvestorCash, formatMoney, parseMoney } from '../utils/formatPrice';
 import BaseModal from '../components/modal/BASE/modalCRUBase';
 import { InputContainer, InputLabel, InputRow } from '../components/Containers/InputComponents';
@@ -39,6 +40,7 @@ const InvestorPage = () => {
     }>({ key: null, direction: 'asc' });
     const [isPageSizeReady, setIsPageSizeReady] = useState(false);
     const { authInfo, hasRole } = useAuth();
+    const cashAccountingEnabled = authInfo?.employee?.investorCashAccountingEnabled;
     const isPoolV2 = authInfo?.employee?.poolV2 ?? false;
     // Временные ссылки включены не всем компаниям.
     const investorShareEnabled = authInfo?.employee?.investorShareEnabled ?? false;
@@ -233,7 +235,9 @@ const InvestorPage = () => {
                     'Никнейм': investor.nickname,
                     'Телефон': investor.phoneNumber,
                     'Доля инвестора': investor.investorPie + '%',
-                    'Сумма инвестиций': formatMoney(investor.investmentAmount.toString()),
+                    'Сумма инвестиций': shouldHideInvestorInvestment(investor, cashAccountingEnabled)
+                        ? '-'
+                        : formatMoney(investor.investmentAmount.toString()),
                     'Баланс': formatInvestorCash(investor.balance),
                 })
             });
@@ -401,7 +405,11 @@ const InvestorPage = () => {
             ...(canEdit? [investor.fullName || ''] : []),
             ...(canEdit? [investor.phoneNumber ? <PhoneLink href={formatPhoneHref(investor.phoneNumber)}>{investor.phoneNumber}</PhoneLink> : ''] : []),
             ...(canEdit? [investor.investorPie || ''] : []),
-            ...(canEdit? [formatMoney((investor.investmentAmount || 0).toString()) || ''] : []),
+            ...(canEdit ? [
+                shouldHideInvestorInvestment(investor, cashAccountingEnabled)
+                    ? '-'
+                    : formatMoney((investor.investmentAmount || 0).toString())
+            ] : []),
             formatInvestorCash(investor.balance),
             investor.isBlocked?.toString() || 'false',
         ];

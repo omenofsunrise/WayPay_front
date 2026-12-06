@@ -9,6 +9,7 @@ import type { Investor, InvestorReport } from "../api/types/investor";
 import useInvestor from "../api/hooks/useInvestor";
 import { formatDate, formatExactDate } from "../utils/dateFormatter";
 import { formatPhoneHref } from "../utils/phoneUtils";
+import { shouldHideInvestorInvestment } from "../utils/investorUtils";
 import { formatInvestorCash, formatMoney, parseMoney } from "../utils/formatPrice";
 import PhoneLink from "../components/ui/links/PhoneLink";
 import investmentSvg from "../assets/ui/InvestorReport/investment.svg";
@@ -67,6 +68,7 @@ const InvestorsPoolPage = ({
   enableReinvestments = true,
 }: InvestorsPoolPageProps) => {
   const { authInfo, hasRole } = useAuth();
+  const cashAccountingEnabled = authInfo?.employee?.investorCashAccountingEnabled;
   const isPoolV2 = authInfo?.employee?.poolV2 ?? false;
   const isPoolVex = authInfo?.employee?.poolVEx ?? false;
   const canManageCashPosition =
@@ -776,7 +778,7 @@ const InvestorsPoolPage = ({
         )
       ),
       createDoubleClickCell(
-        investor.investmentAmount
+        !shouldHideInvestorInvestment(investor, cashAccountingEnabled) && investor.investmentAmount
           ? formatMoney(investor.investmentAmount.toString())
           : "-"
       ),
@@ -2316,6 +2318,7 @@ const InvestorsPoolPage = ({
               : null
           }
           investment={selectedInvestorForPayout?.investmentAmount || 0}
+          hideInvestment={shouldHideInvestorInvestment(selectedInvestorForPayout, cashAccountingEnabled)}
           firstContribution={
             selectedInvestorForPayout?.firstContribution || null
           }
