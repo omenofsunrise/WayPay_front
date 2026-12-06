@@ -1,4 +1,5 @@
 export interface AnalyticResponse {
+  investorCashAccountingEnabled?: boolean;
   investmentAmount: number;
   investmentAmountDiffrence: number;
   cash: number;
@@ -51,6 +52,7 @@ export interface GraphResponse {
 }
 
 export interface SellInfoResponse {
+  investorCashAccountingEnabled?: boolean;
   sellsSum: GraphResponse;
   purchasesSum: GraphResponse;
   cash: GraphResponse;
