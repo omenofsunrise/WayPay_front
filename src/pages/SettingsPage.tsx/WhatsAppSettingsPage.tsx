@@ -13,6 +13,7 @@ import useWhatsApp from "../../api/hooks/useWhatsApp";
 import { useEmployee } from "../../api/hooks/useEmployee";
 import apiClient from "../../api/client";
 import type { ChannelResponse } from "../../api/types/whatsapp";
+import { QRCodeSVG } from "qrcode.react";
 
 // ─── Animations ───────────────────────────────────────────────────────────────
 
@@ -94,6 +95,23 @@ const formatPhoneNumber = (phone: string | undefined): string => {
     )}-${clean.slice(7, 9)}-${clean.slice(9, 11)}`;
   }
   return `+${clean}`;
+};
+
+const delay = (milliseconds: number) =>
+  new Promise((resolve) => window.setTimeout(resolve, milliseconds));
+
+const isConnectedQrStatus = (status: string | undefined) =>
+  status?.replaceAll("_", "").toLowerCase() === "connected";
+
+const getQrImageSource = (qrString: string): string | null => {
+  if (/^(data:image\/|https?:\/\/|blob:)/i.test(qrString)) return qrString;
+
+  const compact = qrString.replaceAll(/\s/g, "");
+  if (compact.length > 200 && /^[A-Za-z0-9+/]+={0,2}$/.test(compact)) {
+    return `data:image/png;base64,${compact}`;
+  }
+
+  return null;
 };
 
 // ─── Component ────────────────────────────────────────────────────────────────
@@ -225,7 +243,19 @@ const WhatsAppSettingsPage: React.FC = () => {
     if (number && !canPerformAction(number)) return;
     setIsLoggingIn(numberId);
     try {
-      const qrResult = await getQR(numberId);
+      let qrResult = null;
+      for (let attempt = 0; attempt < 12; attempt += 1) {
+        qrResult = await getQR(numberId);
+        if (qrResult?.qrString || isConnectedQrStatus(qrResult?.status)) break;
+        await delay(1500);
+      }
+
+      if (isConnectedQrStatus(qrResult?.status)) {
+        addToast("success", "WhatsApp уже подключён");
+        await loadChannels();
+        return;
+      }
+
       if (qrResult?.qrString) {
         setQrCode(qrResult.qrString);
         setQrStatus(qrResult.status);
@@ -233,7 +263,10 @@ const WhatsAppSettingsPage: React.FC = () => {
         setShowQRModal(true);
         pollConnectionStatus(numberId);
       } else {
-        addToast("warning", "Попробуйте снова через 10 секунд");
+        addToast(
+          "error",
+          "QR код не был создан. Попробуйте ещё раз или переподключите канал."
+        );
       }
     } catch {
       addToast("error", "Ошибка при получении QR кода");
@@ -246,8 +279,9 @@ const WhatsAppSettingsPage: React.FC = () => {
     const interval = setInterval(async () => {
       try {
         const status = await getQR(channelId);
-        if (status?.status === "CONNECTED") {
-          setQrStatus("CONNECTED");
+        if (status?.qrString) setQrCode(status.qrString);
+        if (status?.status) setQrStatus(status.status);
+        if (isConnectedQrStatus(status?.status)) {
           clearInterval(interval);
           setTimeout(() => {
             setShowQRModal(false);
@@ -711,7 +745,16 @@ const WhatsAppSettingsPage: React.FC = () => {
           width="520px"
         >
           <QRContainer>
-            <QRCodeImage src={qrCode} alt="WhatsApp QR Code" />
+            {getQrImageSource(qrCode) ? (
+              <QRCodeImage
+                src={getQrImageSource(qrCode)!}
+                alt="WhatsApp QR Code"
+              />
+            ) : (
+              <QRCodeValue>
+                <QRCodeSVG value={qrCode} size={204} level="M" />
+              </QRCodeValue>
+            )}
             {[
               "Откройте WhatsApp на телефоне",
               "Нажмите Меню → Связанные устройства",
@@ -723,10 +766,10 @@ const WhatsAppSettingsPage: React.FC = () => {
                 <StepText>{text}</StepText>
               </QRStep>
             ))}
-            {qrStatus === "CONNECTED" && (
+            {isConnectedQrStatus(qrStatus) && (
               <SuccessBox>✓ Успешно подключено!</SuccessBox>
             )}
-            {qrStatus !== "CONNECTED" && (
+            {!isConnectedQrStatus(qrStatus) && (
               <DarkCyanButton
                 onClick={() => {
                   setShowQRModal(false);
@@ -1493,6 +1536,19 @@ const QRCodeImage = styled.img`
   border: 1px solid #e5e7eb;
   border-radius: 10px;
   margin-bottom: 8px;
+`;
+
+const QRCodeValue = styled.div`
+  width: 220px;
+  height: 220px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  margin-bottom: 8px;
+  background: #ffffff;
 `;
 
 const QRStep = styled.div`

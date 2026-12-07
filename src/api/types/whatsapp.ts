@@ -286,7 +286,7 @@ export interface ChannelStatusResponse {
 
 export interface QRResponse {
   qrString: string;
-  status: "UNKNOWN" | "AWAITING_SCAN" | "CONNECTED" | "EXPIRED";
+  status: string;
 }
 
 export interface ChannelResponse {
