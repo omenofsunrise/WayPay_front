@@ -515,6 +515,10 @@ export function useEmployee() {
     [employee]
   );
 
+  const canClaimDirectorRole = useCallback(async () => {
+    return EmployeeService.canClaimDirectorRole();
+  }, []);
+
   const updateEmployeeRole = useCallback(
     async (id: number, payload: UpdateEmployeeRolePayload) => {
       try {
@@ -708,6 +712,7 @@ export function useEmployee() {
     updateEmployeeMinSurcharge,
     togglePermission,
     updateSelfRole,
+    canClaimDirectorRole,
     updateEmployeeRole,
     fetchEmployeeFullnames,
     profile,

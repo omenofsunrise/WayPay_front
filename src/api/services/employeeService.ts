@@ -318,6 +318,13 @@ class EmployeeService {
     }
   }
 
+  static async canClaimDirectorRole(): Promise<boolean> {
+    const response = await apiClient.get<{ canClaim: boolean }>(
+      "/Employee/role/can-claim-director"
+    );
+    return response.data.canClaim;
+  }
+
   static async updateEmployeeRole(
     id: number,
     payload: UpdateEmployeeRolePayload
