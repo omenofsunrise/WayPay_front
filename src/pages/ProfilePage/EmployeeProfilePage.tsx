@@ -35,10 +35,12 @@ const EmployeeProfilePage = ({ employeeId }: EmployeeProfilePageProps) => {
     togglePermission,
     revokeSession,
     updateSelfRole,
+    canClaimDirectorRole,
   } = useEmployee();
   const { hasRole, isSuperAdminCompany, isSuperAdminId } = useAuth();
   const [isUpdatingRole, setIsUpdatingRole] = useState(false);
   const [isLoadingEmployee, setIsLoadingEmployee] = useState(false);
+  const [canClaimDirector, setCanClaimDirector] = useState(false);
   const employeePermissions = useMemo(
     () => [
       {
@@ -108,6 +110,29 @@ const EmployeeProfilePage = ({ employeeId }: EmployeeProfilePageProps) => {
   );
 
   const roleOptions = useMemo(() => {
+    if (canClaimDirector && !isSuperAdminCompany()) {
+      const currentRole = authInfo?.employee?.role;
+      const roleLabels: Record<string, string> = {
+        бухгалтер: "Бухгалтер",
+        сотрудник: "Сотрудник",
+        админ: "Администратор",
+        суперадмин: "Суперадмин",
+        директор: "Директор",
+      };
+
+      return [
+        ...(currentRole && currentRole !== "директор"
+          ? [
+              {
+                value: currentRole,
+                label: roleLabels[currentRole] || currentRole,
+              },
+            ]
+          : []),
+        { value: "директор", label: "Директор" },
+      ];
+    }
+
     const options = [
       { value: "директор", label: "Директор" },
       { value: "админ", label: "Администратор" },
@@ -119,7 +144,12 @@ const EmployeeProfilePage = ({ employeeId }: EmployeeProfilePageProps) => {
     }
 
     return options;
-  }, [isSuperAdminId]);
+  }, [
+    authInfo?.employee?.role,
+    canClaimDirector,
+    isSuperAdminCompany,
+    isSuperAdminId,
+  ]);
 
   const canEditProfile = useMemo(() => {
     if (!employeeId) {
@@ -130,8 +160,8 @@ const EmployeeProfilePage = ({ employeeId }: EmployeeProfilePageProps) => {
   }, [employeeId, hasRole]);
 
   const canChangeRole = useMemo(() => {
-    return isSuperAdminCompany();
-  }, [hasRole]);
+    return isSuperAdminCompany() || (!employeeId && canClaimDirector);
+  }, [canClaimDirector, employeeId, isSuperAdminCompany]);
 
   const [permissionError, setPermissionError] = useState<string | null>(null);
 
@@ -149,6 +179,8 @@ const EmployeeProfilePage = ({ employeeId }: EmployeeProfilePageProps) => {
 
   const handleRoleChange = async (event: { target: { value: string } }) => {
     const newRole = event.target.value;
+    if (newRole === authInfo?.employee?.role) return;
+
     setIsUpdatingRole(true);
 
     try {
@@ -176,6 +208,17 @@ const EmployeeProfilePage = ({ employeeId }: EmployeeProfilePageProps) => {
       window.location.href = "/auth";
     }
   };
+
+  useEffect(() => {
+    if (employeeId || isSuperAdminCompany()) {
+      setCanClaimDirector(false);
+      return;
+    }
+
+    canClaimDirectorRole()
+      .then(setCanClaimDirector)
+      .catch(() => setCanClaimDirector(false));
+  }, [canClaimDirectorRole, employeeId, isSuperAdminCompany]);
 
   useEffect(() => {
     if (employeeId) {
