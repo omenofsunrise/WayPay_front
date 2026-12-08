@@ -9,8 +9,8 @@ import type {
   CalendarResult,
   CalendarSummary,
   UpdateScheduleRequest,
+  SchedulePaginatedResponse,
 } from "../types/schedule";
-import type { PaginatedResponse } from "../types/common";
 
 const EMPTY_CALENDAR_SUMMARY: CalendarSummary = {
   totalCount: 0,
@@ -22,7 +22,7 @@ const useSchedule = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [scheduleData, setScheduleData] =
-    useState<PaginatedResponse<ScheduleDetails> | null>(null);
+    useState<SchedulePaginatedResponse | null>(null);
   const [calendarData, setCalendarData] = useState<ScheduleDetails[]>([]);
   const [calendarSummary, setCalendarSummary] = useState<CalendarSummary>(
     EMPTY_CALENDAR_SUMMARY
@@ -34,7 +34,7 @@ const useSchedule = () => {
   const getList = useCallback(
     async (
       params?: ScheduleParams
-    ): Promise<PaginatedResponse<ScheduleDetails> | null> => {
+    ): Promise<SchedulePaginatedResponse | null> => {
       setIsLoading(true);
       setError(null);
       try {
@@ -55,7 +55,7 @@ const useSchedule = () => {
     async (
       creditId: number,
       params?: Omit<ScheduleParams, "creditId">
-    ): Promise<PaginatedResponse<ScheduleDetails> | null> => {
+    ): Promise<SchedulePaginatedResponse | null> => {
       setIsLoading(true);
       setError(null);
       try {

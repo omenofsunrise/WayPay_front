@@ -850,16 +850,9 @@ const ScheduleTable = forwardRef<ScheduleTableHandle, ScheduleTableProps>(
     ]
   );
 
-  const totalAmount = useMemo(() => {
-    return displayedSchedules.reduce(
-      (sum, item) => sum + (item.paymentAmount || 0),
-      0
-    );
-  }, [displayedSchedules]);
+  const totalAmount = scheduleData?.totalAmount ?? 0;
 
-  const totalCount = isListMode
-    ? accumulatedItems.length
-    : scheduleData?.totalCount || 0;
+  const totalCount = scheduleData?.totalCount ?? 0;
 
   return (
     <>

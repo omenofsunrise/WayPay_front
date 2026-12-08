@@ -7,6 +7,7 @@ import type {
   ScheduleCalendarParams,
   CalendarResult,
   UpdateScheduleRequest,
+  SchedulePaginatedResponse,
 } from "../types/schedule";
 import type { SetShouldBeVisitedDto } from "../types/schedule";
 import type { PaginatedResponse } from "../types/common";
@@ -180,9 +181,14 @@ const normalizeCalendarResponse = (
 };
 
 const normalizePaginatedScheduleResponse = (
-  data: PaginatedResponse<ScheduleDetails>
-): PaginatedResponse<ScheduleDetails> => ({
+  data: SchedulePaginatedResponse
+): SchedulePaginatedResponse => ({
   ...data,
+  totalAmount: getNumberValue(
+    data as unknown as Record<string, unknown>,
+    "totalAmount",
+    "TotalAmount"
+  ),
   items: normalizeCalendarResponse(data),
 });
 
@@ -224,8 +230,8 @@ const buildDateChunks = (
 class ScheduleService {
   async getList(
     params?: ScheduleParams
-  ): Promise<PaginatedResponse<ScheduleDetails>> {
-    const response = await apiClient.get<PaginatedResponse<ScheduleDetails>>(
+  ): Promise<SchedulePaginatedResponse> {
+    const response = await apiClient.get<SchedulePaginatedResponse>(
       "/Schedule",
       { params }
     );
@@ -235,8 +241,8 @@ class ScheduleService {
   async getByCreditId(
     creditId: number,
     params?: Omit<ScheduleParams, "creditId">
-  ): Promise<PaginatedResponse<ScheduleDetails>> {
-    const response = await apiClient.get<PaginatedResponse<ScheduleDetails>>(
+  ): Promise<SchedulePaginatedResponse> {
+    const response = await apiClient.get<SchedulePaginatedResponse>(
       `/Schedule/by-credit/${creditId}`,
       { params }
     );

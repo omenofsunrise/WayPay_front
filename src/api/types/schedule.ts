@@ -1,5 +1,5 @@
 import type { ButtonTypeMap } from "@mui/material";
-import type { PaginationParams } from "./common";
+import type { PaginatedResponse, PaginationParams } from "./common";
 
 export interface ScheduleItem {
   paymentDate: Date;
@@ -29,6 +29,11 @@ export interface ScheduleParams extends PaginationParams {
   poolId?: number;
   creditTypeId?: number;
   schouldBeVisited?: boolean;
+}
+
+export interface SchedulePaginatedResponse
+  extends PaginatedResponse<ScheduleDetails> {
+  totalAmount: number;
 }
 
 export interface ScheduleCalendarParams {
