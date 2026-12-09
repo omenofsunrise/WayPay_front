@@ -179,9 +179,39 @@ const ClientSelectModal = ({
     setIsCreateModalOpen(true);
   };
 
+  const normalizePhone = (phone: string) => phone.replace(/\D/g, "").slice(-10);
+
+  const findClientByPhone = async (phone: string) => {
+    const result = await getClients({
+      page: 1,
+      pageSize: 5,
+      Phone: phone,
+    });
+    const normalizedPhone = normalizePhone(phone);
+
+    return result?.items.find(
+      (item) => normalizePhone(item.phone) === normalizedPhone
+    );
+  };
+
+  const selectClientAndClose = (client: Client) => {
+    onSubmit({
+      id: client.id,
+      fullName: client.fullName,
+      phone: client.phone,
+    });
+    setIsCreateModalOpen(false);
+    onClose();
+  };
+
   const handleSubmitNewClient = async (clientData: any): Promise<boolean> => {
+    const existingClient = await findClientByPhone(clientData.phone);
+    if (existingClient) {
+      selectClientAndClose(existingClient);
+      return true;
+    }
+
     try {
-      console.log(clientData.secondPhone);
       await createClient({
         fullName: clientData.fullName,
         phone: clientData.phone,
@@ -202,10 +232,25 @@ const ClientSelectModal = ({
         creditRestTerms: null,
       });
 
-      loadClients();
+      const createdClient = await findClientByPhone(clientData.phone);
+      if (createdClient) {
+        selectClientAndClose(createdClient);
+        return true;
+      }
+
+      await loadClients();
       setIsCreateModalOpen(false);
       return true;
     } catch (error) {
+      // Клиент мог появиться между предварительной проверкой и сохранением.
+      // В этом случае используем существующую запись вместо требования
+      // изменить настоящий номер телефона.
+      const existingAfterConflict = await findClientByPhone(clientData.phone);
+      if (existingAfterConflict) {
+        selectClientAndClose(existingAfterConflict);
+        return true;
+      }
+
       console.error("Error creating client:", error);
       // Отказ пробрасываем в форму: она покажет причину и останется открытой
       // с набранным. Возврат false оставлял человека без объяснения — окно
@@ -331,6 +376,7 @@ const ClientSelectModal = ({
         isOpen={isCreateModalOpen}
         onClose={() => setIsCreateModalOpen(false)}
         onSubmit={handleSubmitNewClient}
+        allowExistingPhone
         createTitle={createTitle}
         namePlaceholder={namePlaceholder}
         initialData={

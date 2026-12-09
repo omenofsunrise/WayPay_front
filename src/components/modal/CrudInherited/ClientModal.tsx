@@ -39,6 +39,7 @@ type ClientModalProps = {
   initialData?: Client;
   createTitle?: string;
   namePlaceholder?: string;
+  allowExistingPhone?: boolean;
 };
 
 const emptyClient: Omit<Client, "id"> = {
@@ -146,6 +147,7 @@ const ClientModal: React.FC<ClientModalProps> = ({
   },
   createTitle,
   namePlaceholder = "ФИО клиента",
+  allowExistingPhone = false,
 }) => {
   const [formData, setFormData] = useState<Omit<Client, "id">>(
     mode === "create"
@@ -197,6 +199,7 @@ const ClientModal: React.FC<ClientModalProps> = ({
         const exists = await checkClientExists(phone);
         if (
           exists &&
+          !allowExistingPhone &&
           (mode === "create" ||
             (mode === "edit" && phone !== initialData.phone))
         ) {
