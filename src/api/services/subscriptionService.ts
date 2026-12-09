@@ -34,7 +34,7 @@ interface UniversalSubscribeRequest {
   ones?: number;
 }
 
-export type TariffType = "WaypayCrm" | "LoanApplication";
+export type TariffType = "WaypayCrm" | "LoanApplication" | "BlacklistPlus";
 
 export interface WalletOperation {
   id: string;
