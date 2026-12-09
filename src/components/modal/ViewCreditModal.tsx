@@ -2135,6 +2135,13 @@ const ViewCreditModal: React.FC<ViewCreditModalProps> = ({
                             </Value>
                           )}
 
+                          {!!creditData?.firstPaymentIncome && (
+                            <Value style={{ margin: "0 0 15px" }}>
+                              Доход от первоначального взноса{" "}
+                              {formatMoney(creditData.firstPaymentIncome.toString())}
+                            </Value>
+                          )}
+
                           {paymentsData?.items &&
                           paymentsData.items.length > 0 ? (
                             <>

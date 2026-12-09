@@ -96,6 +96,7 @@ export interface Credit {
   paymentMethod?: CreditPaymentMethod | null;
   debt: number;
   incomeRubles: number;
+  firstPaymentIncome?: number;
   incomePercents: number;
   employeeName: string;
   debtDays?: number;
