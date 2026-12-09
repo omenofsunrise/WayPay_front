@@ -216,7 +216,9 @@ const NewCreditPage = () => {
     useState(false);
   const [isInvestorModalOpen, setIsInvestorModalOpen] = useState(false);
   const [products, setProducts] = useState<Product[]>([]);
-  const [totalSum, setTotalSum] = useState(0);
+  const [productTotal, setTotalSum] = useState(0);
+  const [discountBasis, setDiscountBasis] = useState<"price" | "markup" | null>(null);
+  const [discountInput, setDiscountInput] = useState("");
   const [initialPaymentPercent, setInitialPaymentPercent] =
     useState<string>("");
   const [initialPaymentAmount, setInitialPaymentAmount] = useState<string>("");
@@ -272,6 +274,33 @@ const NewCreditPage = () => {
     const savedInDebt = localStorage.getItem(IN_DEBT_STORAGE_KEY);
     return savedInDebt === "true";
   });
+  const discountAmount = discountBasis ? (Number(discountInput.replace(",", ".")) || 0) : 0;
+  const roundingStep = authInfo?.employee.roundingStep ?? 50;
+  const discountProducts = products.filter((product) => product.name.trim() !== "" && product.price > 0);
+  const totalCost = discountProducts.reduce((sum, product) => sum + product.price, 0);
+  const saleBeforeDiscount = discountProducts.reduce((sum, product) => {
+    const price = markupType === "percent"
+      ? product.price * (1 + product.markup / 100)
+      : product.price + product.markup;
+    if (roundingStep <= 0) return sum + price;
+
+    // На сервере Math.Round округляет половины к ближайшему чётному.
+    const steps = price / roundingStep;
+    const floor = Math.floor(steps);
+    const rounded = steps - floor === 0.5
+      ? floor + (floor % 2)
+      : Math.round(steps);
+    return sum + rounded * roundingStep;
+  }, 0);
+  const discountLimit = discountBasis === "markup"
+    ? Math.max(0, saleBeforeDiscount - totalCost)
+    : saleBeforeDiscount;
+  const invalidDiscount = discountAmount > 0 &&
+    (discountAmount > discountLimit || discountAmount >= saleBeforeDiscount);
+  const totalSum = discountAmount > 0
+    ? Math.max(0, Math.round((saleBeforeDiscount - discountAmount) * 100) / 100)
+    : productTotal;
+
   const [isDraftLoaded, setIsDraftLoaded] = useState(false);
   const [hasDraft, setHasDraft] = useState(false);
 
@@ -293,6 +322,9 @@ const NewCreditPage = () => {
         setSelectedPool(draft.selectedPool ?? null);
         setProducts(draft.products ?? []);
         setTotalSum(draft.totalSum ?? 0);
+        setDiscountBasis(draft.discountBasis === "price" || draft.discountBasis === "markup"
+          ? draft.discountBasis : null);
+        setDiscountInput(draft.discountInput ?? "");
         setInitialPaymentPercent(draft.initialPaymentPercent ?? "");
         setInitialPaymentAmount(draft.initialPaymentAmount ?? "");
         setMonths(draft.months ?? "");
@@ -350,6 +382,8 @@ const NewCreditPage = () => {
               : null
           );
           setTurnOfRounding(creditData.turnOfRounding);
+          setDiscountBasis(creditData.discountBasis ?? null);
+          setDiscountInput(creditData.discountAmount?.toString() ?? "");
           // У договоров, заведённых до появления настройки, способ пустой —
           // показываем наличные, но в базе так и останется пусто, пока не сохранят.
           setPaymentMethod(creditData.paymentMethod ?? "cash");
@@ -516,8 +550,9 @@ const NewCreditPage = () => {
               const formattedAmount = formatMoney(firstPayment.toString());
               setInitialPaymentAmount(formattedAmount);
 
-              if (newTotalSum > 0) {
-                const percent = Math.round((firstPayment / newTotalSum) * 100);
+              const discountedTotal = newTotalSum - (creditData.discountAmount ?? 0);
+              if (discountedTotal > 0) {
+                const percent = Math.round((firstPayment / discountedTotal) * 100);
                 setInitialPaymentPercent(percent.toString());
               }
             }
@@ -612,7 +647,9 @@ const NewCreditPage = () => {
       investor,
       selectedPool,
       products,
-      totalSum,
+      totalSum: productTotal,
+      discountBasis,
+      discountInput,
       initialPaymentPercent,
       initialPaymentAmount,
       months,
@@ -646,7 +683,9 @@ const NewCreditPage = () => {
     selectedPool,
     startPaymentDate,
     products,
-    totalSum,
+    productTotal,
+    discountBasis,
+    discountInput,
     initialPaymentPercent,
     initialPaymentAmount,
     months,
@@ -692,6 +731,8 @@ const NewCreditPage = () => {
       },
     ]);
     setTotalSum(0);
+    setDiscountBasis(null);
+    setDiscountInput("");
     setInitialPaymentPercent("");
     setInitialPaymentAmount("");
     setMonths("");
@@ -748,7 +789,14 @@ const NewCreditPage = () => {
       return;
     }
 
+    if (invalidDiscount || (discountAmount > 0 && parseAmount(initialPaymentAmount) >= totalSum)) {
+      setSubmitError("Проверьте размер скидки и первоначального взноса.");
+      return;
+    }
+
     const creditData: CreateCreditRequest | UpdateCreditRequest = {
+      discountAmount,
+      discountBasis,
       clientId: client.id,
       name: creditName,
       debtComment: debtComment,
@@ -833,6 +881,10 @@ const NewCreditPage = () => {
     selectedPool,
     guarantors,
     initialPaymentAmount,
+    discountAmount,
+    discountBasis,
+    invalidDiscount,
+    totalSum,
     months,
     startPaymentDate,
     paymentDue,
@@ -863,6 +915,7 @@ const NewCreditPage = () => {
         ? parseAmount(initialPaymentAmount)
         : 0;
       const creditAmount = totalSum - initialPayment;
+      if (creditAmount <= 0) return;
 
       const previewParams = {
         termMonths: parseInt(months),
@@ -1496,12 +1549,42 @@ const NewCreditPage = () => {
 
             <TotalSumRow>
               <TotalSumGroup>
-                <TotalSumLabel>Итого товаров на сумму</TotalSumLabel>
+                <TotalSumLabel>{discountAmount > 0 ? "Итого со скидкой" : "Итого товаров на сумму"}</TotalSumLabel>
                 <TotalSumValue>
                   {formatMoney(totalSum.toString())}
                 </TotalSumValue>
               </TotalSumGroup>
               <ProductSettings>
+                <DiscountControl>
+                  <SegmentedButton
+                    type="button"
+                    $active={discountBasis !== null}
+                    aria-expanded={discountBasis !== null}
+                    onClick={() => {
+                      setDiscountBasis(discountBasis ? null : "price");
+                      setDiscountInput("");
+                    }}
+                  >
+                    Скидка
+                  </SegmentedButton>
+                  {discountBasis && (
+                    <>
+                      <PaymentLabel as="label" htmlFor="credit-discount-basis">Вид скидки</PaymentLabel>
+                      <select id="credit-discount-basis" value={discountBasis}
+                        onChange={(event) => setDiscountBasis(event.target.value === "markup" ? "markup" : "price")}>
+                        <option value="price">От стоимости договора</option>
+                        <option value="markup">От надбавки</option>
+                      </select>
+                      <PaymentLabel as="label" htmlFor="credit-discount-amount">Скидка, ₽</PaymentLabel>
+                      <input id="credit-discount-amount" inputMode="decimal" value={discountInput}
+                        aria-invalid={invalidDiscount}
+                        onChange={(event) => {
+                          if (/^\d*(?:[.,]\d{0,2})?$/.test(event.target.value)) setDiscountInput(event.target.value);
+                        }} />
+                      {invalidDiscount && <span role="alert">Уменьшите сумму скидки</span>}
+                    </>
+                  )}
+                </DiscountControl>
                 {paymentMethodEnabled && (
                   <PaymentControl>
                     <PaymentLabel>Способ оплаты</PaymentLabel>
@@ -2067,6 +2150,30 @@ const PaymentControl = styled.div`
   display: flex;
   align-items: center;
   gap: 12px;
+`;
+
+const DiscountControl = styled(PaymentControl)`
+  flex-wrap: wrap;
+
+  select,
+  input {
+    min-height: 36px;
+    padding: 6px 10px;
+    border: 1px solid #d0d5dd;
+    border-radius: 8px;
+    background: white;
+    color: #344054;
+    font: inherit;
+  }
+
+  input {
+    width: 120px;
+  }
+
+  [role="alert"] {
+    color: #b42318;
+    font-size: 13px;
+  }
 `;
 
 const PaymentLabel = styled.span`

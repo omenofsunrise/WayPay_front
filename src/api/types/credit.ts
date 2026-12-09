@@ -50,7 +50,11 @@ export interface CreditGuarantorRequest {
   phone?: string | null;
 }
 
+export type CreditDiscountBasis = "price" | "markup";
+
 export interface Credit {
+  discountAmount?: number | null;
+  discountBasis?: CreditDiscountBasis | null;
   /** Все поручители по порядку; поля guarantor* — первый из них. */
   guarantors?: CreditGuarantor[];
   guarantorFullname?: string;
@@ -103,6 +107,8 @@ export interface Credit {
 }
 
 export interface CreateCreditRequest {
+  discountAmount?: number;
+  discountBasis?: CreditDiscountBasis | null;
   clientId: number;
   name: string;
   creditTypeId: number;

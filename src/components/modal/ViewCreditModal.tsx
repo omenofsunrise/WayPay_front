@@ -1878,6 +1878,22 @@ const ViewCreditModal: React.FC<ViewCreditModalProps> = ({
                       </SummaryCard>
                     )}
 
+                    {!!creditData.discountAmount && (
+                      <SummaryCard>
+                        <SummaryIcon>
+                          <AttachMoneyOutlinedIcon fontSize="small" />
+                        </SummaryIcon>
+                        <SummaryItemBody>
+                          <SummaryLabel>
+                            {creditData.discountBasis === "markup" ? "Скидка от надбавки" : "Скидка от стоимости"}
+                          </SummaryLabel>
+                          <SummaryValue>
+                            {formatMoney(creditData.discountAmount.toString())}
+                          </SummaryValue>
+                        </SummaryItemBody>
+                      </SummaryCard>
+                    )}
+
                     {creditData.rest != null && (
                       <SummaryCard>
                         <SummaryIcon $accent="info">
