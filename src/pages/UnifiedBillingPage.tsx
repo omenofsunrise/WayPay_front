@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import styled, { createGlobalStyle } from "styled-components";
 import subscriptionService, {
   type BillingProduct,
@@ -42,6 +42,22 @@ export default function UnifiedBillingPage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const productScrolledRef = useRef(false);
+  const query = useMemo(() => new URLSearchParams(window.location.search), []);
+  const requestedProduct = query.get("product");
+  const source = query.get("source");
+  const returnUrl = useMemo(() => {
+    const value = query.get("returnUrl");
+    if (!value) return null;
+    try {
+      const parsed = new URL(value);
+      if (parsed.protocol !== "https:") return null;
+      if (parsed.hostname !== "waypay.one" && !parsed.hostname.endsWith(".waypay.one")) return null;
+      return parsed.toString();
+    } catch {
+      return null;
+    }
+  }, [query]);
 
   const load = async () => {
     setError("");
@@ -60,6 +76,14 @@ export default function UnifiedBillingPage() {
   };
 
   useEffect(() => { void load(); }, []);
+
+  useEffect(() => {
+    if (!requestedProduct || productScrolledRef.current || products.length === 0) return;
+    const target = document.getElementById(`billing-product-${requestedProduct}`);
+    if (!target) return;
+    productScrolledRef.current = true;
+    target.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [products, requestedProduct]);
 
   const sortedOperations = useMemo(
     () => [...(wallet?.operations || [])].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)),
@@ -121,7 +145,9 @@ export default function UnifiedBillingPage() {
           <Profile>
             <Avatar>{initials}</Avatar>
             <ProfileText><b>{employee?.fullName || "Пользователь"}</b><span>{employee?.phone || ""}</span></ProfileText>
-            {employee?.licenceActive && <BackButton onClick={() => { window.location.href = "/credits"; }}>Вернуться в WayPay</BackButton>}
+            {(returnUrl || employee?.licenceActive) && <BackButton onClick={() => { window.location.href = returnUrl || "/credits"; }}>
+              {source === "blacklist-plus" ? "Вернуться в ЧС+" : "Вернуться в WayPay"}
+            </BackButton>}
             <LogoutButton onClick={logout}>Выйти</LogoutButton>
           </Profile>
         </TopBarInner>
@@ -155,7 +181,7 @@ export default function UnifiedBillingPage() {
         <SectionTitle><div><h2>Доступные продукты</h2><p>Выберите тариф и оплатите его с общего баланса</p></div><ProductCount>{products.length} {products.length === 1 ? "продукт" : "продукта"}</ProductCount></SectionTitle>
         <Products>
           {loading ? [0, 1, 2].map((item) => <ProductSkeleton key={item} />) : products.map((product) => (
-            <ProductCard key={product.code}>
+            <ProductCard id={`billing-product-${product.code}`} key={product.code} $highlighted={requestedProduct === product.code}>
               <ProductHeader>
                 <ProductIconWrap><ProductIcon code={product.code} /></ProductIconWrap>
                 <div><ProductBadge>{productLabel[product.code] || "WayPay"}</ProductBadge><h3>{product.name}</h3><p>{product.description}</p></div>
@@ -216,7 +242,7 @@ const QuickAmounts = styled.div`display:flex;gap:7px;flex-wrap:wrap;margin-top:9
 const SectionTitle = styled.div`display:flex;justify-content:space-between;align-items:center;margin-bottom:15px;h2{font-size:19px;margin:0 0 5px;font-weight:600}p{font-size:13px;color:#7a8699;margin:0}`;
 const ProductCount = styled.span`padding:5px 9px;border-radius:6px;background:#e9f6f5;color:#007d88;font-size:11px;font-weight:600;`;
 const Products = styled.div`display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;margin-bottom:30px;@media(max-width:960px){grid-template-columns:repeat(2,minmax(0,1fr))}@media(max-width:640px){grid-template-columns:1fr}`;
-const ProductCard = styled.section`padding:20px;border:1px solid #e1e7ec;border-radius:12px;background:#fff;box-shadow:0 1px 2px rgba(16,24,40,.025);display:flex;flex-direction:column;min-height:280px;transition:.18s;&:hover{border-color:#b6d7d8;box-shadow:0 5px 16px rgba(16,24,40,.055);transform:translateY(-1px)}`;
+const ProductCard = styled.section<{ $highlighted?: boolean }>`padding:20px;border:1px solid ${p=>p.$highlighted?"#007d88":"#e1e7ec"};border-radius:12px;background:#fff;box-shadow:${p=>p.$highlighted?"0 0 0 3px rgba(0,125,136,.1)":"0 1px 2px rgba(16,24,40,.025)"};display:flex;flex-direction:column;min-height:280px;transition:.18s;&:hover{border-color:#b6d7d8;box-shadow:0 5px 16px rgba(16,24,40,.055);transform:translateY(-1px)}`;
 const ProductSkeleton = styled(ProductCard)`background:linear-gradient(90deg,#fff 25%,#f4f6f7 50%,#fff 75%);background-size:200% 100%;animation:pulse 1.4s infinite;@keyframes pulse{to{background-position:-200% 0}}`;
 const ProductHeader = styled.div`display:flex;gap:13px;margin-bottom:18px;min-height:102px;h3{font-size:17px;margin:5px 0 5px;font-weight:600;color:#202a3b}p{margin:0;color:#7a8699;font-size:12px;line-height:1.45}`;
 const ProductIconWrap = styled.div`width:42px;height:42px;flex:0 0 42px;border-radius:9px;background:#e9f6f5;display:grid;place-items:center;color:#007d88;svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}`;
