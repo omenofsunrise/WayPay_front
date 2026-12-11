@@ -84,6 +84,7 @@ const InvestorReportPage = () => {
   } = useCredit();
   const { authInfo, hasRole } = useAuth();
   const cashAccountingEnabled = authInfo?.employee?.investorCashAccountingEnabled;
+  const includeFirstPaymentInProfit = authInfo?.employee?.includeFirstPaymentInProfit;
   const [investors, setInvestors] = useState<Investor[]>([]);
   const [selectedInvestorId, setSelectedInvestorId] = useState<string>("");
   const [report, setReport] = useState<InvestorReport | null>(null);
@@ -207,6 +208,7 @@ const InvestorReportPage = () => {
     payoutsPage,
     contributionsPage,
     getContributions,
+    includeFirstPaymentInProfit,
     isDeletedView,
     fetchDeletedInfo,
   ]);
