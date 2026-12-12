@@ -34,33 +34,7 @@ interface UniversalSubscribeRequest {
   ones?: number;
 }
 
-export type TariffType = "WaypayCrm" | "LoanApplication" | "BlacklistPlus";
-
-export interface WalletOperation {
-  id: string;
-  amount: number;
-  kind: "top_up" | "purchase" | string;
-  description: string;
-  createdAt: string;
-}
-
-export interface WalletInfo {
-  balance: number;
-  operations: WalletOperation[];
-}
-
-export interface ProductOption {
-  days?: number;
-  ones?: number;
-  cost: number;
-}
-
-export interface BillingProduct {
-  code: TariffType;
-  name: string;
-  description: string;
-  options: ProductOption[];
-}
+type TariffType = "WaypayCrm";
 
 class SubscriptionService {
   /**
@@ -121,29 +95,6 @@ class SubscriptionService {
       `/Pay/subscription/${subscriptionId}`
     );
     return response.data;
-  }
-
-  async getWallet(): Promise<WalletInfo> {
-    const response = await apiClient.get<WalletInfo>("/Pay/wallet");
-    return response.data;
-  }
-
-  async getProducts(): Promise<BillingProduct[]> {
-    const response = await apiClient.get<BillingProduct[]>("/Pay/products");
-    return response.data;
-  }
-
-  async topUpWallet(amount: number): Promise<{ paymentUrl: string }> {
-    const response = await apiClient.post<{ paymentUrl: string }>("/Pay/wallet/top-up", { amount });
-    return response.data;
-  }
-
-  async purchaseFromWallet(product: BillingProduct, option: ProductOption): Promise<void> {
-    await apiClient.post("/Pay/wallet/purchase", {
-      tariffType: product.code,
-      days: option.days,
-      ones: option.ones,
-    });
   }
 }
 
