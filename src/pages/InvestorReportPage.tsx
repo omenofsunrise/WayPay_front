@@ -599,16 +599,6 @@ const InvestorReportPage = () => {
                           "Касса"
                         )}
 
-                        ${hideReportInvestment ? "" : createCard(
-                          commonIncomeSvg,
-                          formatMoney(
-                            (
-                              report.investment + report.investorPaymentIncome
-                            ).toString()
-                          ),
-                          "Общая сумма с прибылью"
-                        )}
-
                         ${createCard(
                           debtSvg,
                           formatMoney(report.delinquencyAmount.toString()),
@@ -1046,20 +1036,6 @@ const InvestorReportPage = () => {
         <ReportValue>{formatInvestorCash(report.balance)}</ReportValue>
         <ReportLabel>Касса</ReportLabel>
       </ReportCard>
-
-      {!hideInvestment && (
-        <ReportCard>
-          <IconContainer>
-            <Icon src={commonIncomeSvg} alt="Total with profit" />
-          </IconContainer>
-          <ReportValue>
-            {formatMoney(
-              (report.investment + report.investorPaymentIncome).toString()
-            )}
-          </ReportValue>
-          <ReportLabel>Общая сумма с прибылью</ReportLabel>
-        </ReportCard>
-      )}
 
       <ReportCard>
         <IconContainer>

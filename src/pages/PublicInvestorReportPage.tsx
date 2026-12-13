@@ -126,15 +126,6 @@ const PublicInvestorReportPage = () => {
                   />
                 )}
                 <Tile label="Баланс" value={formatInvestorCash(report.balance)} accent />
-                {!hideInvestment && (
-                  <Tile
-                    label="Общая сумма с прибылью"
-                    value={money(
-                      report.investment + report.investorPaymentIncome
-                    )}
-                    accent
-                  />
-                )}
                 <Tile
                   label="Активных договоров"
                   value={String(report.activeCreditsAmount ?? 0)}
