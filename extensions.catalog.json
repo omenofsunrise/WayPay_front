@@ -1,0 +1,7 @@
+{
+  "extensions": [
+    { "id": "mini-analytics", "source": "extensions/mini-analytics", "repository": null },
+    { "id": "customer-notes", "source": "extensions/customer-notes", "repository": null },
+    { "id": "theme-switcher", "source": "extensions/theme-switcher", "repository": null }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "id": "customer-notes",
+  "name": "Заметки клиента",
+  "version": "1.0.0",
+  "description": "Отдельный модуль заметок с собственным состоянием в браузере.",
+  "entry": "index.js",
+  "styles": ["style.css"],
+  "files": ["index.js", "style.css"]
+}

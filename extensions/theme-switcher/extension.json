@@ -1,0 +1,9 @@
+{
+  "id": "theme-switcher",
+  "name": "Настройка оформления",
+  "version": "1.0.0",
+  "description": "Демонстрирует модуль, который безопасно меняет тему хоста.",
+  "entry": "index.js",
+  "styles": ["style.css"],
+  "files": ["index.js", "style.css"]
+}

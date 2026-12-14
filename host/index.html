@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>WayPay Extensions Lab</title>
+    <link rel="stylesheet" href="/app.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="/">WayPay <span>Extensions Lab</span></a>
+      <div class="status"><strong id="loaded-count">0</strong> модулей загружено</div>
+    </header>
+    <main>
+      <section class="hero">
+        <p class="eyebrow">ЛЕГКОВЕСНОЕ ЯДРО</p>
+        <h1>Подключаемые возможности</h1>
+        <p>Основной сайт загружает только те части, которые установлены для текущей сборки.</p>
+      </section>
+      <div id="system-message" class="system-message" hidden></div>
+      <section id="extension-grid" class="extension-grid" aria-live="polite"></section>
+    </main>
+    <template id="extension-shell">
+      <article class="extension-card">
+        <header><span class="extension-badge">МОДУЛЬ</span><h2></h2><p></p></header>
+        <div class="extension-mount"></div>
+      </article>
+    </template>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
