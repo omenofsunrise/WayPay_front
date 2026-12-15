@@ -337,13 +337,17 @@ const CompanyPage = () => {
   // нужен: после выключения новые действия не записываются, а записанное
   // остаётся до истечения трёх месяцев хранения.
   const actionLogEnabled = authInfo?.employee.actionLogEnabled ?? true;
-  const clientDatabaseMode = authInfo?.employee.clientDatabaseMode ?? null;
-  const canChooseClientDatabase =
-    hasRole("директор") || hasRole("суперадмин");
+  const clientDatabaseMode = authInfo?.employee.clientDatabaseMode ?? "shared";
+  const canChangeClientDatabase = hasRole("суперадмин");
 
   const handleClientDatabaseChoice = useCallback(
     async (mode: "shared" | "personal") => {
-      if (clientDatabaseMode || isSavingSetting) return;
+      if (
+        !canChangeClientDatabase ||
+        clientDatabaseMode === mode ||
+        isSavingSetting
+      )
+        return;
 
       const label = mode === "shared" ? "общую" : "личную";
       const details =
@@ -352,7 +356,7 @@ const CompanyPage = () => {
           : "Компания будет видеть только собственных клиентов.";
       if (
         !window.confirm(
-          `Выбрать ${label} базу клиентов? ${details}\n\nПосле подтверждения самостоятельно изменить выбор будет нельзя.`
+          `Переключить компанию на ${label} базу клиентов? ${details}`
         )
       )
         return;
@@ -364,15 +368,18 @@ const CompanyPage = () => {
         addToast("success", `Выбрана ${label} база клиентов`);
       } catch (error) {
         console.error("Не удалось выбрать базу клиентов:", error);
-        addToast(
-          "error",
-          "Не удалось сохранить выбор. Возможно, режим уже был выбран"
-        );
+        addToast("error", "Не удалось изменить режим базы клиентов");
       } finally {
         setIsSavingSetting(false);
       }
     },
-    [clientDatabaseMode, isSavingSetting, refresh, addToast]
+    [
+      canChangeClientDatabase,
+      clientDatabaseMode,
+      isSavingSetting,
+      refresh,
+      addToast,
+    ]
   );
 
   const handleActionLogChange = useCallback(
@@ -769,38 +776,36 @@ const CompanyPage = () => {
                 <SettingText>
                   <SettingName>База клиентов</SettingName>
                   <SettingHint>
-                    {clientDatabaseMode
-                      ? "Режим закреплён за компанией. Для смены обратитесь в поддержку WayPay."
-                      : "Выберите один раз: после сохранения самостоятельно сменить режим нельзя."}
+                    {canChangeClientDatabase
+                      ? "Все компании используют общую базу по умолчанию. Личную базу включает только суперадмин."
+                      : "Все компании используют общую базу по умолчанию. Для переключения обратитесь к суперадмину WayPay."}
                   </SettingHint>
                 </SettingText>
               </SettingContent>
-              {clientDatabaseMode ? (
-                <DatabaseModeBadge>
-                  {clientDatabaseMode === "shared"
-                    ? "Общая база"
-                    : "Личная база"}
-                </DatabaseModeBadge>
-              ) : canChooseClientDatabase ? (
+              {canChangeClientDatabase ? (
                 <DatabaseModeActions>
                   <GrayButton
                     width="150px"
                     onClick={() => handleClientDatabaseChoice("personal")}
-                    disabled={isSavingSetting}
+                    disabled={
+                      isSavingSetting || clientDatabaseMode === "personal"
+                    }
                   >
                     Личная база
                   </GrayButton>
                   <DarkCyanButton
                     onClick={() => handleClientDatabaseChoice("shared")}
-                    disabled={isSavingSetting}
+                    disabled={isSavingSetting || clientDatabaseMode === "shared"}
                   >
                     Общая база
                   </DarkCyanButton>
                 </DatabaseModeActions>
               ) : (
-                <SettingStatus $enabled={false}>
-                  Ожидает выбора директора
-                </SettingStatus>
+                <DatabaseModeBadge>
+                  {clientDatabaseMode === "shared"
+                    ? "Общая база"
+                    : "Личная база"}
+                </DatabaseModeBadge>
               )}
             </DatabaseSettingsSection>
             <SettingsSection>
