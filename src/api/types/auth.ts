@@ -14,6 +14,7 @@ export type Permission =
   | "FORBID_PAYMENT_INVESTOR"
   | "FORBID_PAYMENT_EMPLOYEE"
   | "FORBID_PAYMENT_TYPE"
+  | "FORBID_INVESTOR_FINANCES"
   // Скрытие разделов финансов и денежных итогов. Тоже запрещающие.
   | "FORBID_FINANCE_BUDGET"
   | "FORBID_FINANCE_PAYMENTS"

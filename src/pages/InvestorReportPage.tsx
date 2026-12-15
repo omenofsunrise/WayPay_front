@@ -82,13 +82,19 @@ const InvestorReportPage = () => {
     getCreditsByInvestorId,
     isLoading: isCreditsLoading,
   } = useCredit();
-  const { authInfo, hasRole } = useAuth();
+  const { authInfo, hasRole, denyPermission } = useAuth();
   const cashAccountingEnabled = authInfo?.employee?.investorCashAccountingEnabled;
   const includeFirstPaymentInProfit = authInfo?.employee?.includeFirstPaymentInProfit;
   const [investors, setInvestors] = useState<Investor[]>([]);
   const [selectedInvestorId, setSelectedInvestorId] = useState<string>("");
   const [report, setReport] = useState<InvestorReport | null>(null);
-  const hideInvestment = shouldHideInvestorInvestment(report, cashAccountingEnabled);
+  const showInvestorFinances = denyPermission(
+    "FORBID_INVESTOR_FINANCES",
+    true
+  );
+  const hideInvestment =
+    !showInvestorFinances ||
+    shouldHideInvestorInvestment(report, cashAccountingEnabled);
   const [isLoading, setIsLoading] = useState(false);
   const [isPayoutModalOpen, setIsPayoutModalOpen] = useState(false);
   const [payoutAmount, setPayoutAmount] = useState<string>("");
@@ -193,10 +199,12 @@ const InvestorReportPage = () => {
           pageSize
         );
 
-        getContributions(Number(selectedInvestorId), undefined, {
-          page: contributionsPage,
-          pageSize: pageSize,
-        });
+        if (showInvestorFinances) {
+          getContributions(Number(selectedInvestorId), undefined, {
+            page: contributionsPage,
+            pageSize: pageSize,
+          });
+        }
       } finally {
         setIsLoading(false);
       }
@@ -211,7 +219,14 @@ const InvestorReportPage = () => {
     includeFirstPaymentInProfit,
     isDeletedView,
     fetchDeletedInfo,
+    showInvestorFinances,
   ]);
+
+  useEffect(() => {
+    if (!showInvestorFinances && dataTab === "current") setDataTab("general");
+    if (!showInvestorFinances && operationsTab === "contributions")
+      setOperationsTab("payouts");
+  }, [showInvestorFinances, dataTab, operationsTab]);
 
   // Обработчик редактирования инвестиции
   const handleEditInvestment = (contribution: InvestorContribution) => {
@@ -1239,7 +1254,9 @@ const InvestorReportPage = () => {
               tabs={[
                 { id: "general", label: "Общие данные" },
                 { id: "expected", label: "Ожидаемый доход" },
-                { id: "current", label: "Текущий доход" },
+                ...(showInvestorFinances
+                  ? [{ id: "current" as const, label: "Текущий доход" }]
+                  : []),
               ]}
               activeTab={dataTab}
               onChange={(tabId) => setDataTab(tabId)}
@@ -1251,7 +1268,9 @@ const InvestorReportPage = () => {
           <ReportDataContainer>
             {dataTab === "general" && renderGeneralCards()}
             {dataTab === "expected" && renderExpectedIncomeCards()}
-            {dataTab === "current" && renderCurrentIncomeCards()}
+            {showInvestorFinances &&
+              dataTab === "current" &&
+              renderCurrentIncomeCards()}
           </ReportDataContainer>
         )}
 
@@ -1329,7 +1348,14 @@ const InvestorReportPage = () => {
                 tabs={[
                   { id: "payouts", label: "История выплат" },
                   { id: "credits", label: "Договоры" },
-                  { id: "contributions", label: "История инвестиций" },
+                  ...(showInvestorFinances
+                    ? [
+                        {
+                          id: "contributions" as const,
+                          label: "История инвестиций",
+                        },
+                      ]
+                    : []),
                 ]}
                 activeTab={operationsTab}
                 onChange={(tabId) => setOperationsTab(tabId)}

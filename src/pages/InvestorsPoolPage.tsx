@@ -67,12 +67,16 @@ type InvestorsPoolPageProps = {
 const InvestorsPoolPage = ({
   enableReinvestments = true,
 }: InvestorsPoolPageProps) => {
-  const { authInfo, hasRole } = useAuth();
+  const { authInfo, hasRole, denyPermission } = useAuth();
   const cashAccountingEnabled = authInfo?.employee?.investorCashAccountingEnabled;
   const isPoolV2 = authInfo?.employee?.poolV2 ?? false;
   const isPoolVex = authInfo?.employee?.poolVEx ?? false;
   const canManageCashPosition =
     hasRole("директор") || hasRole("суперадмин");
+  const showInvestorFinances = denyPermission(
+    "FORBID_INVESTOR_FINANCES",
+    true
+  );
   const {
     getInvestors,
     getInvestorById,
@@ -263,6 +267,7 @@ const InvestorsPoolPage = ({
   useEffect(() => {
     if (
       enableReinvestments &&
+      showInvestorFinances &&
       selectedPoolId &&
       activeTab === "reinvestments"
     ) {
@@ -330,7 +335,11 @@ const InvestorsPoolPage = ({
       };
 
       fetchContributionsByInvestor();
-    } else if (selectedPoolId && activeTab === "contributions") {
+    } else if (
+      showInvestorFinances &&
+      selectedPoolId &&
+      activeTab === "contributions"
+    ) {
       setFilteredContributions(null);
       getContributions(undefined, Number(selectedPoolId), {
         page: contributionsPage,
@@ -343,6 +352,7 @@ const InvestorsPoolPage = ({
     activeTab,
     selectedInvestorForFilter,
     getContributions,
+    showInvestorFinances,
   ]);
 
   const investorActions = (rowData: any[]): TableAction[] => {
@@ -355,15 +365,17 @@ const InvestorsPoolPage = ({
 
     if (isPoolV2 && investor.isRemoved) return [];
 
-    const actions: TableAction[] = [
-      {
+    const actions: TableAction[] = [];
+
+    if (showInvestorFinances) {
+      actions.push({
         label: "Редактировать",
         action: () => handleEditInvestor(investor),
         color: "#3B82F6",
-      },
-    ];
+      });
+    }
 
-    if (isPoolV2 && !isOwnCash) {
+    if (showInvestorFinances && isPoolV2 && !isOwnCash) {
       actions.push({
         label: "Управление кассой",
         action: () => {
@@ -391,23 +403,23 @@ const InvestorsPoolPage = ({
         });
       }
     } else {
-      actions.push(
-        {
+      if (showInvestorFinances) {
+        actions.push({
           label: "Новая инвестиция",
           action: () => handleAddInvestment([investor.id.toString()]),
           color: "#10B981",
-        },
-        {
+        });
+        actions.push({
           label: "Выплатить",
           action: () => handlePayoutClick(investor),
           color: "#007D88",
-        },
-        {
+        });
+      }
+      actions.push({
           label: "Заблокировать инвестора",
           action: () => handleBlockInvestor(investor),
           color: "#F59E0B",
-        }
-      );
+      });
 
       if (!isOwnCash) {
         actions.push({
@@ -441,10 +453,12 @@ const InvestorsPoolPage = ({
           setFilteredContributions(contributions);
         } else {
           // Иначе обновляем общие данные
-          getContributions(undefined, Number(selectedPoolId), {
-            page: contributionsPage,
-            pageSize: pageSize,
-          });
+          if (showInvestorFinances) {
+            getContributions(undefined, Number(selectedPoolId), {
+              page: contributionsPage,
+              pageSize: pageSize,
+            });
+          }
         }
       }
     } catch (error) {
@@ -626,7 +640,13 @@ const InvestorsPoolPage = ({
       };
       fetchReportData();
     }
-  }, [selectedPoolId, creditsPage, payoutsPage, contributionsPage]);
+  }, [
+    selectedPoolId,
+    creditsPage,
+    payoutsPage,
+    contributionsPage,
+    showInvestorFinances,
+  ]);
 
   useEffect(() => {
     if (selectedPoolId && activeTab === "investors") {
@@ -650,13 +670,22 @@ const InvestorsPoolPage = ({
   }, [investorsPage, activeTab, selectedPoolId]);
 
   useEffect(() => {
-    if (selectedPoolId && activeTab === "contributions") {
+    if (
+      showInvestorFinances &&
+      selectedPoolId &&
+      activeTab === "contributions"
+    ) {
       getContributions(undefined, Number(selectedPoolId), {
         page: contributionsPage,
         pageSize: pageSize,
       });
     }
-  }, [contributionsPage, activeTab, selectedPoolId]);
+  }, [
+    contributionsPage,
+    activeTab,
+    selectedPoolId,
+    showInvestorFinances,
+  ]);
 
   useEffect(() => {
     if (selectedPoolId && activeTab === "payouts") {
@@ -777,21 +806,32 @@ const InvestorsPoolPage = ({
           "-"
         )
       ),
-      createDoubleClickCell(
-        !shouldHideInvestorInvestment(investor, cashAccountingEnabled) && investor.investmentAmount
-          ? formatMoney(investor.investmentAmount.toString())
-          : "-"
-      ),
+      ...(showInvestorFinances
+        ? [
+            createDoubleClickCell(
+              !shouldHideInvestorInvestment(
+                investor,
+                cashAccountingEnabled
+              ) && investor.investmentAmount
+                ? formatMoney(investor.investmentAmount.toString())
+                : "-"
+            ),
+          ]
+        : []),
       createDoubleClickCell(
         investor.pieInPool !== null && investor.pieInPool !== undefined
           ? `${investor.pieInPool}%`
           : "-"
       ),
-      createDoubleClickCell(
-        investor.currentIncome
-          ? formatMoney(investor.currentIncome.toString())
-          : "-"
-      ),
+      ...(showInvestorFinances
+        ? [
+            createDoubleClickCell(
+              investor.currentIncome
+                ? formatMoney(investor.currentIncome.toString())
+                : "-"
+            ),
+          ]
+        : []),
     ];
 
     if (isPoolVex) {
@@ -805,13 +845,13 @@ const InvestorsPoolPage = ({
     }
 
     row.push(
-      canManageInvestor ? (
+      canManageInvestor && showInvestorFinances ? (
         <EditButton onClick={() => handleEditInvestor(investor)} />
       ) : null,
       canManageInvestor ? (
         <DeleteButton onClick={() => handleDeleteInvestor(investor)} />
       ) : null,
-      canManageInvestor ? (
+      canManageInvestor && showInvestorFinances ? (
         <DarkCyanButton
           onClick={() => handleAddInvestment([investor.id.toString()])}
         >
@@ -986,7 +1026,7 @@ const InvestorsPoolPage = ({
 
         await fetchPoolPayouts(Number(selectedPoolId));
 
-        if (activeTab === "contributions") {
+        if (showInvestorFinances && activeTab === "contributions") {
           getContributions(undefined, Number(selectedPoolId), {
             page: contributionsPage,
             pageSize: pageSize,
@@ -1569,7 +1609,9 @@ const InvestorsPoolPage = ({
     { id: "investors", label: "Инвесторы" },
     { id: "payouts", label: "История выплат" },
     { id: "credits", label: "Договоры" },
-    { id: "contributions", label: "Инвестиции" },
+    ...(showInvestorFinances
+      ? [{ id: "contributions", label: "Инвестиции" }]
+      : []),
     ...(enableReinvestments
       ? [{ id: "reinvestments", label: "Реинвестиции" }]
       : []),
@@ -1578,8 +1620,16 @@ const InvestorsPoolPage = ({
   const dataTabs = [
     { id: "general", label: "Общие данные" },
     { id: "expected", label: "Ожидаемый доход" },
-    { id: "current", label: "Текущий доход" },
+    ...(showInvestorFinances
+      ? [{ id: "current", label: "Текущий доход" }]
+      : []),
   ];
+
+  useEffect(() => {
+    if (!showInvestorFinances && activeTab === "contributions")
+      setActiveTab("investors");
+    if (!showInvestorFinances && dataTab === "current") setDataTab("general");
+  }, [showInvestorFinances, activeTab, dataTab]);
 
   const handleClearFilter = () => {
     setSelectedInvestorForFilter(null);
@@ -1764,13 +1814,15 @@ const InvestorsPoolPage = ({
 
   const renderGeneralCards = () => (
     <>
-      <ReportCard>
-        <IconContainer>
-          <Icon src={investmentSvg} alt="Investment" />
-        </IconContainer>
-        <ReportValue>{formatMoney(report.investment.toString())}</ReportValue>
-        <ReportLabel>Инвестиция</ReportLabel>
-      </ReportCard>
+      {showInvestorFinances && (
+        <ReportCard>
+          <IconContainer>
+            <Icon src={investmentSvg} alt="Investment" />
+          </IconContainer>
+          <ReportValue>{formatMoney(report.investment.toString())}</ReportValue>
+          <ReportLabel>Инвестиция</ReportLabel>
+        </ReportCard>
+      )}
 
       <ReportCard>
         <IconContainer>
@@ -1852,13 +1904,17 @@ const InvestorsPoolPage = ({
     <PageLayout>
       <TitleField>
         <CustomTitle>Пулы инвесторов</CustomTitle>
-        <ExportButton onClick={exportPoolToPdf} />
-        <ExportButton
-          children={"Поделиться"}
-          icon={<ShareIcon />}
-          onClick={handleShareClick}
-          disabled={!report}
-        />
+        {showInvestorFinances && (
+          <>
+            <ExportButton onClick={exportPoolToPdf} />
+            <ExportButton
+              children={"Поделиться"}
+              icon={<ShareIcon />}
+              onClick={handleShareClick}
+              disabled={!report}
+            />
+          </>
+        )}
       </TitleField>
 
       <ContentContainer>
@@ -2107,9 +2163,13 @@ const InvestorsPoolPage = ({
                 { name: "id", isHidden: true },
                 { name: "ФИО", align: "left" },
                 { name: "Телефон", align: "left" },
-                { name: "Инвестиция", align: "right" },
+                ...(showInvestorFinances
+                  ? [{ name: "Инвестиция", align: "right" as const }]
+                  : []),
                 { name: "Доля", align: "right" },
-                { name: "Текущий доход", align: "right" },
+                ...(showInvestorFinances
+                  ? [{ name: "Текущий доход", align: "right" as const }]
+                  : []),
                 ...(isPoolVex
                   ? [{ name: "Прибыль за текущий месяц", align: "right" as const }]
                   : []),
