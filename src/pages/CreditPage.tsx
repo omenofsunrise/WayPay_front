@@ -162,6 +162,7 @@ const PAYMENT_METHOD_OPTIONS: {
 // просрочка. Запрошена отдельной компанией, остальным не нужна, поэтому
 // кнопка показывается по идентификатору компании.
 const SHORT_EXPORT_COMPANY_IDS = [59]; // FIN MUSLIM
+const MISAFIR_EXPORT_COMPANY_ID = 164;
 
 const SORT_OPTIONS: { key: string | null; label: string }[] = [
   { key: null, label: "По умолчанию" },
@@ -382,6 +383,7 @@ const CreditPage = () => {
     localStorage.setItem(FILTER_OPEN_STORAGE_KEY, String(isFilterModalOpen));
   }, [isFilterModalOpen]);
   const { exportData, isExporting, exportProgress } = useExport<Credit>();
+  const [isMisafirExporting, setIsMisafirExporting] = useState(false);
   const {
     isLoading,
     error,
@@ -1726,6 +1728,41 @@ const CreditPage = () => {
     }
   };
 
+  const handleMisafirExport = async () => {
+    setIsMisafirExporting(true);
+    try {
+      await creditService.exportMisafir({
+        name: contractNumber || undefined,
+        clientFullname: clientFullName || undefined,
+        clientPhone: clientPhone || undefined,
+        includeAllStates: includeAllStates ? true : undefined,
+        investorNickname:
+          selectedInvestmentSource?.type === "pool"
+            ? undefined
+            : investorName || undefined,
+        investorPoolId:
+          selectedInvestmentSource?.type === "pool"
+            ? selectedInvestmentSource.id
+            : undefined,
+        dateFrom: fromDate ? new Date(fromDate) : undefined,
+        dateTo: toDate ? new Date(toDate) : undefined,
+        CreatedAt: fromCreationDate ? new Date(fromCreationDate) : undefined,
+        CreatedTo: toCreationDate ? new Date(toCreationDate) : undefined,
+        creditTypeId: creditTypeId || undefined,
+        clientAddress: clientAddress || undefined,
+        paymentMethod: paymentMethodFilter || undefined,
+        sortBy: sortConfig.key ?? undefined,
+        sortDirection: sortConfig.direction,
+        ...filters,
+      });
+    } catch (error) {
+      console.error("Misafir export failed:", error);
+      alert("Не удалось сформировать выгрузку Misafir. Попробуйте ещё раз.");
+    } finally {
+      setIsMisafirExporting(false);
+    }
+  };
+
   // Экспорт конкретного набора договоров (для действий по строке / по выбранным).
   const exportCredits = async (credits: Credit[]) => {
     if (credits.length === 0) return;
@@ -2439,6 +2476,15 @@ const CreditPage = () => {
                 exportProgress={exportProgress}
               >
                 Краткая выгрузка
+              </ExportButton>
+            )}
+
+            {authInfo?.employee.companyId === MISAFIR_EXPORT_COMPANY_ID && (
+              <ExportButton
+                onClick={handleMisafirExport}
+                isExporting={isMisafirExporting}
+              >
+                Экспорт Misafir
               </ExportButton>
             )}
           </FilterModalFooter>
