@@ -70,6 +70,8 @@ export interface AuthInfo {
     paymentMethodEnabled?: boolean;
     investorShareEnabled?: boolean;
     actionLogEnabled?: boolean;
+    /** Необратимо выбранный режим базы клиентов компании. */
+    clientDatabaseMode?: "shared" | "personal" | null;
   };
 }
 

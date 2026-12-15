@@ -29,8 +29,9 @@ class CompanyService {
       | "increment_credit_name"
       | "show_credit_name"
       | "show_credit_type"
-      | "action_log",
-    action: "on" | "off" | "set",
+      | "action_log"
+      | "client_database_mode",
+    action: "on" | "off" | "set" | "shared" | "personal",
     value?: number
   ): Promise<void> {
     await apiClient.patch("/Company/settings", { setting, action, value });

@@ -142,6 +142,14 @@ const ActionLogIcon = () => (
   </svg>
 );
 
+const DatabaseIcon = () => (
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+    <ellipse cx="12" cy="5" rx="8" ry="3" stroke="currentColor" strokeWidth="1.8" />
+    <path d="M4 5v7c0 1.7 3.6 3 8 3s8-1.3 8-3V5" stroke="currentColor" strokeWidth="1.8" />
+    <path d="M4 12v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7" stroke="currentColor" strokeWidth="1.8" />
+  </svg>
+);
+
 const NameNumberIcon = () => (
   <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
     <path
@@ -320,6 +328,43 @@ const CompanyPage = () => {
   // нужен: после выключения новые действия не записываются, а записанное
   // остаётся до истечения трёх месяцев хранения.
   const actionLogEnabled = authInfo?.employee.actionLogEnabled ?? true;
+  const clientDatabaseMode = authInfo?.employee.clientDatabaseMode ?? null;
+  const canChooseClientDatabase =
+    hasRole("директор") || hasRole("суперадмин");
+
+  const handleClientDatabaseChoice = useCallback(
+    async (mode: "shared" | "personal") => {
+      if (clientDatabaseMode || isSavingSetting) return;
+
+      const label = mode === "shared" ? "общую" : "личную";
+      const details =
+        mode === "shared"
+          ? "Клиенты будут доступны в общей базе WayPay."
+          : "Компания будет видеть только собственных клиентов.";
+      if (
+        !window.confirm(
+          `Выбрать ${label} базу клиентов? ${details}\n\nПосле подтверждения самостоятельно изменить выбор будет нельзя.`
+        )
+      )
+        return;
+
+      setIsSavingSetting(true);
+      try {
+        await companyService.updateSettings("client_database_mode", mode);
+        await refresh();
+        addToast("success", `Выбрана ${label} база клиентов`);
+      } catch (error) {
+        console.error("Не удалось выбрать базу клиентов:", error);
+        addToast(
+          "error",
+          "Не удалось сохранить выбор. Возможно, режим уже был выбран"
+        );
+      } finally {
+        setIsSavingSetting(false);
+      }
+    },
+    [clientDatabaseMode, isSavingSetting, refresh, addToast]
+  );
 
   const handleActionLogChange = useCallback(
     async (checked: boolean) => {
@@ -675,6 +720,48 @@ const CompanyPage = () => {
         <AdditionalSettings>
           <SettingsTitle>Дополнительные настройки</SettingsTitle>
           <SettingsList>
+            <DatabaseSettingsSection>
+              <SettingContent>
+                <SettingIcon>
+                  <DatabaseIcon />
+                </SettingIcon>
+                <SettingText>
+                  <SettingName>База клиентов</SettingName>
+                  <SettingHint>
+                    {clientDatabaseMode
+                      ? "Режим закреплён за компанией. Для смены обратитесь в поддержку WayPay."
+                      : "Выберите один раз: после сохранения самостоятельно сменить режим нельзя."}
+                  </SettingHint>
+                </SettingText>
+              </SettingContent>
+              {clientDatabaseMode ? (
+                <DatabaseModeBadge>
+                  {clientDatabaseMode === "shared"
+                    ? "Общая база"
+                    : "Личная база"}
+                </DatabaseModeBadge>
+              ) : canChooseClientDatabase ? (
+                <DatabaseModeActions>
+                  <GrayButton
+                    width="150px"
+                    onClick={() => handleClientDatabaseChoice("personal")}
+                    disabled={isSavingSetting}
+                  >
+                    Личная база
+                  </GrayButton>
+                  <DarkCyanButton
+                    onClick={() => handleClientDatabaseChoice("shared")}
+                    disabled={isSavingSetting}
+                  >
+                    Общая база
+                  </DarkCyanButton>
+                </DatabaseModeActions>
+              ) : (
+                <SettingStatus $enabled={false}>
+                  Ожидает выбора директора
+                </SettingStatus>
+              )}
+            </DatabaseSettingsSection>
             <SettingsSection>
               <SettingContent>
                 <SettingIcon>
@@ -1004,6 +1091,41 @@ const SettingsSection = styled.div`
     align-items: stretch;
     gap: 16px;
   }
+`;
+
+const DatabaseSettingsSection = styled(SettingsSection)`
+  align-items: center;
+  background: #f7fbfc;
+  border: 1px solid #d8e9eb;
+
+  @media (max-width: 720px) {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 16px;
+  }
+`;
+
+const DatabaseModeActions = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  @media (max-width: 520px) {
+    > button {
+      flex: 1;
+      width: auto;
+    }
+  }
+`;
+
+const DatabaseModeBadge = styled.div`
+  flex: 0 0 auto;
+  padding: 9px 14px;
+  color: #087f88;
+  font-size: 14px;
+  font-weight: 600;
+  background: #e7f6f7;
+  border-radius: 8px;
 `;
 
 const SettingContent = styled.div`
