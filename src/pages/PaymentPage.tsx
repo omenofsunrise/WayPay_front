@@ -66,13 +66,15 @@ const PaymentPage = () => {
     key: number | null;
     direction: "asc" | "desc";
   }>("paymentsJournal.sort", { key: null, direction: "asc" });
-  const { authInfo, denyPermission, hasRole, refresh } = useAuth();
+  const { authInfo, denyPermission, hasPermission, hasRole, refresh } =
+    useAuth();
 
   // Запрещающие права: кода нет — показываем, как и раньше. Директорам и
   // суперадминам denyPermission отвечает «можно» всегда, так и задумано.
   const showInvestor = denyPermission("FORBID_PAYMENT_INVESTOR");
   const showEmployee = denyPermission("FORBID_PAYMENT_EMPLOYEE");
   const showPaymentType = denyPermission("FORBID_PAYMENT_TYPE");
+  const showPaymentIncome = hasPermission("MANAGE_ACCOUNTING", true);
   const paymentAcceptance = authInfo?.employee.paymentAcceptance ?? true;
   const [investorName, setInvestorName] = usePersistedState(
     "paymentsJournal.investorName",
@@ -935,12 +937,14 @@ const PaymentPage = () => {
               {formatMoney((paymentsData.totalPayments ?? 0).toString())}
             </b>
           </span>
-          <span>
-            Доход:{" "}
-            <b style={{ color: "#000" }}>
-              {formatMoney((paymentsData.totalIncome ?? 0).toString())}
-            </b>
-          </span>
+          {showPaymentIncome && (
+            <span>
+              Доход:{" "}
+              <b style={{ color: "#000" }}>
+                {formatMoney((paymentsData.totalIncome ?? 0).toString())}
+              </b>
+            </span>
+          )}
           <div
             style={{
               display: "flex",
