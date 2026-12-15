@@ -69,6 +69,8 @@ export interface AuthInfo {
     investorCashAccountingEnabled?: boolean;
     /** Считать первый взнос фактически полученной прибылью компании. */
     includeFirstPaymentInProfit?: boolean;
+    /** Необратимо выбранный режим базы клиентов компании. */
+    clientDatabaseMode?: "shared" | "personal" | null;
   };
 }
 

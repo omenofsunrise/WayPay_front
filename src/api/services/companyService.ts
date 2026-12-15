@@ -29,8 +29,11 @@ class CompanyService {
       | "increment_credit_name"
       | "action_log"
       | "investor_cash_accounting"
-      | "include_first_payment_in_profit",
-    action: "on" | "off" | "set",
+      | "include_first_payment_in_profit"
+      | "show_credit_name"
+      | "show_credit_type"
+      | "client_database_mode",
+    action: "on" | "off" | "set" | "shared" | "personal",
     value?: number
   ): Promise<void> {
     await apiClient.patch("/Company/settings", { setting, action, value });

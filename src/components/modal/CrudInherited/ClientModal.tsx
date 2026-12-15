@@ -14,6 +14,7 @@ import useClient from "../../../api/hooks/useClient";
 import { formatPhoneHref } from "../../../utils/phoneUtils";
 import PhoneLink from "../../ui/links/PhoneLink";
 import ContactsEditor from "../../ui/ContactsEditor";
+import { useAuth } from "../../../сontext/AuthContext";
 
 interface Client {
   id: number;
@@ -147,6 +148,9 @@ const ClientModal: React.FC<ClientModalProps> = ({
   createTitle,
   namePlaceholder = "ФИО клиента",
 }) => {
+  const { authInfo } = useAuth();
+  const allowsIncompleteClient =
+    authInfo?.employee.clientDatabaseMode === "personal";
   const [formData, setFormData] = useState<Omit<Client, "id">>(
     mode === "create"
       ? emptyClient
@@ -351,48 +355,55 @@ const ClientModal: React.FC<ClientModalProps> = ({
         registrationAddress: "",
       };
 
-      if (formData.fullName.trim().split(/\s+/).length < 2) {
+      if (!allowsIncompleteClient &&
+          formData.fullName.trim().split(/\s+/).length < 2) {
         newErrorMessages.fullName = "Укажите фио полностью";
-      } else if (formData.fullName.trim().length === 0) {
+      } else if (!allowsIncompleteClient && formData.fullName.trim().length === 0) {
         newErrorMessages.fullName = "Поле обязательно для заполнения";
       }
 
-      newErrorMessages.phone = await validatePhone(
-        formData.phone,
-        initialData.phone
-      );
+      if (!allowsIncompleteClient || formData.phone.trim()) {
+        newErrorMessages.phone = await validatePhone(
+          formData.phone,
+          initialData.phone
+        );
+      }
 
-      const birthdateValidation = validateDate(
-        formData.birthdate.toString() || "",
-        18,
-        100,
-        true
-      );
-      if (!birthdateValidation.isValid) {
-        newErrorMessages.birthdate = birthdateValidation.error || "";
+      if (!allowsIncompleteClient || formData.birthdate) {
+        const birthdateValidation = validateDate(
+          formData.birthdate.toString() || "",
+          18,
+          100,
+          true
+        );
+        if (!birthdateValidation.isValid) {
+          newErrorMessages.birthdate = birthdateValidation.error || "";
+        }
       }
 
       if (mode === "create" || isEditingPassport) {
         const docRegex = /^\d{4}\s\d{6}$/;
-        if (!docRegex.test(formData.doc.trim())) {
+        if (!allowsIncompleteClient && !docRegex.test(formData.doc.trim())) {
           newErrorMessages.doc = "Введите документ";
-        } else if (formData.doc.trim().length === 0) {
+        } else if (!allowsIncompleteClient && formData.doc.trim().length === 0) {
           newErrorMessages.doc = "Поле обязательно для заполнения";
         }
 
-        const docIssueValidation = validateDate(
-          formData.docIssueDate.toString(),
-          0,
-          90,
-          false
-        );
-        if (!docIssueValidation.isValid && docIssueValidation.error) {
-          newErrorMessages.docIssueDate = docIssueValidation.error;
-        } else if (docIssueValidation.date) {
-          const today = new Date();
-          if (docIssueValidation.date > today) {
-            newErrorMessages.docIssueDate =
-              "Дата выдачи не может быть в будущем";
+        if (!allowsIncompleteClient || formData.docIssueDate) {
+          const docIssueValidation = validateDate(
+            formData.docIssueDate.toString(),
+            0,
+            90,
+            false
+          );
+          if (!docIssueValidation.isValid && docIssueValidation.error) {
+            newErrorMessages.docIssueDate = docIssueValidation.error;
+          } else if (docIssueValidation.date) {
+            const today = new Date();
+            if (docIssueValidation.date > today) {
+              newErrorMessages.docIssueDate =
+                "Дата выдачи не может быть в будущем";
+            }
           }
         }
       }
@@ -412,13 +423,27 @@ const ClientModal: React.FC<ClientModalProps> = ({
     };
 
     validateForm();
-  }, [formData, mode, isEditingPassport]);
+  }, [formData, mode, isEditingPassport, allowsIncompleteClient]);
+
+  const hasAnyPersonalField = () =>
+    [
+      formData.fullName,
+      formData.phone,
+      formData.secondPhone,
+      formData.birthdate?.toString(),
+      formData.doc,
+      formData.docIssueDate?.toString(),
+      formData.registrationAddress,
+      formData.actualAddress,
+    ].some((value) => value?.trim());
 
   const isSaveDisabled = () => {
     if (mode === "view") return true;
 
     const hasErrors = Object.values(validationErrors).some(Boolean);
     if (hasErrors) return true;
+
+    if (allowsIncompleteClient && !hasAnyPersonalField()) return true;
 
     if (mode === "edit") {
       const isChanged =
@@ -450,7 +475,9 @@ const ClientModal: React.FC<ClientModalProps> = ({
       registrationAddress: true,
     });
 
-    const isValid = !Object.values(validationErrors).some(Boolean);
+    const isValid =
+      !Object.values(validationErrors).some(Boolean) &&
+      (!allowsIncompleteClient || hasAnyPersonalField());
     if (!isValid) {
       return;
     }
