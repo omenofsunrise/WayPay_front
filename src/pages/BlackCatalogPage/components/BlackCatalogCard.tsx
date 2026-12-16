@@ -9,9 +9,7 @@ import {
 } from "react-icons/fa";
 import type { Blacklist } from "../../../api/types/blacklist";
 
-type CatalogStatus = "blacklist" | "active" | "completed";
-
-const Card = styled.div<{ $status: CatalogStatus }>`
+const Card = styled.div<{ $isBlacklisted?: boolean; $hasActiveDebt?: boolean }>`
   background: white;
   border-radius: 12px;
   border: 1px solid rgba(209, 213, 219, 1);
@@ -23,24 +21,18 @@ const Card = styled.div<{ $status: CatalogStatus }>`
   position: relative;
 
   ${(props) =>
-    props.$status === "blacklist" &&
+    props.$isBlacklisted &&
     `
     border-color: #EF4444;
     background: linear-gradient(135deg, #ffffff 0%, #fff5f5 100%);
   `}
 
   ${(props) =>
-    props.$status === "active" &&
+    props.$hasActiveDebt &&
+    !props.$isBlacklisted &&
     `
     border-color: #F59E0B;
     background: linear-gradient(135deg, #ffffff 0%, #fffbeb 100%);
-  `}
-
-  ${(props) =>
-    props.$status === "completed" &&
-    `
-    border-color: #10B981;
-    background: linear-gradient(135deg, #ffffff 0%, #f0fdf4 100%);
   `}
 
   &:hover {
@@ -78,28 +70,21 @@ const CardTitle = styled.h3`
   }
 `;
 
-const CardTitleText = styled.span<{ $status: CatalogStatus }>`
+const CardTitleText = styled.span<{
+  $hasBlackBadge?: boolean;
+  $hasDebtBadge?: boolean;
+}>`
   display: inline-block;
   ${(props) =>
-    props.$status === "blacklist" &&
+    props.$hasBlackBadge &&
     `
     margin-left: 170px;
   `}
   ${(props) =>
-    props.$status === "active" &&
+    props.$hasDebtBadge &&
     `
     margin-left: 130px;
   `}
-  ${(props) =>
-    props.$status === "completed" &&
-    `
-    margin-left: 215px;
-  `}
-
-  @media (max-width: 480px) {
-    margin-left: 0;
-    margin-top: 42px;
-  }
 `;
 
 const InfoGrid = styled.div`
@@ -139,14 +124,14 @@ const InfoLabel = styled.span`
 
 const InfoValue = styled.span<{
   $highlight?: boolean;
-  $status?: CatalogStatus;
+  $warning?: boolean;
+  $debt?: boolean;
 }>`
   font-size: 14px;
   font-weight: ${(props) => (props.$highlight ? "600" : "400")};
   color: ${(props) => {
-    if (props.$status === "blacklist") return "#EF4444";
-    if (props.$status === "active") return "#B45309";
-    if (props.$status === "completed") return "#047857";
+    if (props.$warning) return "#EF4444";
+    if (props.$debt) return "#B45309";
     if (props.$highlight) return "#007D88";
     return "#111827";
   }};
@@ -161,15 +146,11 @@ const IconWrapper = styled.span`
   align-items: center;
 `;
 
-const LeftBadge = styled.div<{ $type: CatalogStatus }>`
+const LeftBadge = styled.div<{ $type: "blacklist" | "debt" }>`
   position: absolute;
   top: 15px;
   left: 15px;
-  background: ${({ $type }) => {
-    if ($type === "blacklist") return "#000000";
-    if ($type === "completed") return "#059669";
-    return "#F59E0B";
-  }};
+  background: ${({ $type }) => ($type === "blacklist" ? "#000000" : "#F59E0B")};
   color: ${({ $type }) => ($type === "blacklist" ? "#EF4444" : "white")};
   padding: 6px 10px;
   border-radius: 6px;
@@ -181,8 +162,6 @@ const LeftBadge = styled.div<{ $type: CatalogStatus }>`
   box-shadow: ${({ $type }) =>
     $type === "blacklist"
       ? "0 2px 12px rgba(239, 68, 68, 0.5)"
-      : $type === "completed"
-      ? "0 2px 12px rgba(5, 150, 105, 0.35)"
       : "0 2px 12px rgba(245, 158, 11, 0.5)"};
   z-index: 10;
 `;
@@ -205,10 +184,10 @@ const BlackCatalogCard: React.FC<BlackCatalogCardProps> = ({ item }) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
-  const status: CatalogStatus = (() => {
-    if (!item.debtEndingAt) return "blacklist";
+  const isCurrentlyDebt = (() => {
+    if (!item.debtEndingAt) return false;
     const endDate = new Date(item.debtEndingAt);
-    if (Number.isNaN(endDate.getTime())) return "active";
+    if (Number.isNaN(endDate.getTime())) return false;
     const today = new Date();
     const todayStart = new Date(
       today.getFullYear(),
@@ -220,7 +199,12 @@ const BlackCatalogCard: React.FC<BlackCatalogCardProps> = ({ item }) => {
       endDate.getMonth(),
       endDate.getDate()
     );
-    return endDateStart >= todayStart ? "active" : "completed";
+    return endDateStart >= todayStart;
+  })();
+
+  const isBlackList = (() => {
+    if (!item.debtEndingAt) return true;
+    return false;
   })();
 
   React.useEffect(() => {
@@ -241,32 +225,31 @@ const BlackCatalogCard: React.FC<BlackCatalogCardProps> = ({ item }) => {
     setIsMenuOpen(!isMenuOpen);
   };
 
+  const getTitleMargin = () => {
+    if (isBlackList) return { $hasBlackBadge: true };
+    if (isCurrentlyDebt) return { $hasDebtBadge: true };
+    return {};
+  };
+
   return (
-    <Card $status={status}>
-      {status === "blacklist" && (
+    <Card $isBlacklisted={isBlackList} $hasActiveDebt={isCurrentlyDebt}>
+      {isBlackList && (
         <LeftBadge $type="blacklist">
           <FaExclamationTriangle size={14} />
           Чёрный список
         </LeftBadge>
       )}
 
-      {status === "active" && (
-        <LeftBadge $type="active">
+      {isCurrentlyDebt && (
+        <LeftBadge $type="debt">
           <FaExclamationTriangle size={14} />
           Оформлен
         </LeftBadge>
       )}
 
-      {status === "completed" && (
-        <LeftBadge $type="completed">
-          <FaExclamationTriangle size={14} />
-          Оформление завершено
-        </LeftBadge>
-      )}
-
       <CardContent>
         <CardTitle>
-          <CardTitleText $status={status}>
+          <CardTitleText {...getTitleMargin()}>
             {item.fullName || "Не указано"}
           </CardTitleText>
         </CardTitle>
@@ -279,7 +262,7 @@ const BlackCatalogCard: React.FC<BlackCatalogCardProps> = ({ item }) => {
               </IconWrapper>
               ID
             </InfoLabel>
-            <InfoValue $status={status}>
+            <InfoValue $warning={isBlackList} $debt={isCurrentlyDebt}>
               {item.id}
             </InfoValue>
           </InfoItem>
@@ -291,7 +274,7 @@ const BlackCatalogCard: React.FC<BlackCatalogCardProps> = ({ item }) => {
               </IconWrapper>
               Дата рождения
             </InfoLabel>
-            <InfoValue $status={status}>
+            <InfoValue $warning={isBlackList} $debt={isCurrentlyDebt}>
               {item?.birthdate?.toString().split("T")[0]}
             </InfoValue>
           </InfoItem>
@@ -303,7 +286,7 @@ const BlackCatalogCard: React.FC<BlackCatalogCardProps> = ({ item }) => {
               </IconWrapper>
               Документ
             </InfoLabel>
-            <InfoValue $status={status}>
+            <InfoValue $warning={isBlackList} $debt={isCurrentlyDebt}>
               {item.document || "Не указан"}
             </InfoValue>
           </InfoItem>
@@ -315,7 +298,7 @@ const BlackCatalogCard: React.FC<BlackCatalogCardProps> = ({ item }) => {
               </IconWrapper>
               Адрес
             </InfoLabel>
-            <InfoValue $status={status}>
+            <InfoValue $warning={isBlackList} $debt={isCurrentlyDebt}>
               {item.address || "Не указан"}
             </InfoValue>
           </InfoItem>
