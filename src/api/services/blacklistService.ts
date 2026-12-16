@@ -1,6 +1,7 @@
 import apiClient from "../client";
 import type { Blacklist, BlacklistParams } from "../types/blacklist";
 import type { PaginatedResponse } from "../types/common";
+import { isVisibleBlackCatalogEntry } from "../utils/blackCatalogVisibility";
 
 class BlacklistService {
   async getBlacklist(
@@ -31,7 +32,13 @@ class BlacklistService {
       "/BlackList",
       { params }
     );
-    return response.data;
+    const items = response.data.items.filter(isVisibleBlackCatalogEntry);
+    return {
+      ...response.data,
+      items,
+      totalCount: items.length,
+      totalPages: Math.ceil(items.length / Math.max(1, response.data.pageSize)),
+    };
   }
 
   // GET /BlackList/count — без параметров, возвращает общее количество.
