@@ -11,6 +11,22 @@ class CreditService {
     return response.data;
   }
 
+  async exportMisafir(params?: Record<string, unknown>): Promise<void> {
+    const response = await apiClient.get<Blob>('/Credit/export/misafir', {
+      params,
+      responseType: 'blob'
+    });
+
+    const url = window.URL.createObjectURL(response.data);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `musafir_contracts_${new Date().toISOString().slice(0, 10)}.xlsx`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
+  }
+
   async getCreditsByInvestorId(
     investorId: number,
     page: number = 1,
