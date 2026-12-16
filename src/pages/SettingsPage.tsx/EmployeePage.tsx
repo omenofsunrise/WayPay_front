@@ -431,10 +431,43 @@ const EmployeePage = ({ onViewEmployee }: EmployeePageProps) => {
   const hasAccountingPermission = (employee: Employee): boolean =>
     employee.permissions?.some((p) => p.code === "MANAGE_ACCOUNTING") || false;
 
+  const canSeeInvestorFinances = (employee: Employee): boolean =>
+    !employee.permissions?.some(
+      (p) => p.code === "FORBID_INVESTOR_FINANCES"
+    );
+
   const canEditAccounting = (employee: Employee): boolean => {
     if (!authInfo || employee.role === "суперадмин") return false;
     return hasRole("суперадмин") || hasRole("директор");
   };
+
+  const handleToggleInvestorFinances = useCallback(
+    async (employee: Employee) => {
+      if (!employee.id || !canEditAccounting(employee)) {
+        addToast(
+          "error",
+          "У вас нет прав для изменения доступа к финансам инвесторов"
+        );
+        return;
+      }
+
+      const willAllow = !canSeeInvestorFinances(employee);
+      try {
+        await togglePermission(employee.id, "FORBID_INVESTOR_FINANCES");
+        addToast(
+          "success",
+          willAllow
+            ? `Доступ к финансам инвесторов открыт для ${employee.fullName}`
+            : `Финансы инвесторов скрыты от ${employee.fullName}`
+        );
+        await loadEmployees();
+      } catch {
+        addToast("error", "Не удалось изменить доступ к финансам инвесторов");
+        await loadEmployees();
+      }
+    },
+    [togglePermission, loadEmployees]
+  );
 
   const getCurrentAccountant = useCallback(
     () =>
@@ -874,6 +907,18 @@ const EmployeePage = ({ onViewEmployee }: EmployeePageProps) => {
         <MutedText>{hasAccountingPermission(employee) ? "✓" : "—"}</MutedText>
       )}
     </CenteredCell>,
+    <CenteredCell>
+      {employee.role !== "суперадмин" && canEditAccounting(employee) ? (
+        <Checkbox
+          checked={canSeeInvestorFinances(employee)}
+          onChange={() => handleToggleInvestorFinances(employee)}
+        />
+      ) : employee.role === "суперадмин" ? (
+        <MutedText>✓</MutedText>
+      ) : (
+        <MutedText>{canSeeInvestorFinances(employee) ? "✓" : "—"}</MutedText>
+      )}
+    </CenteredCell>,
   ]);
 
   const rowStyles: { [rowIndex: number]: RowStyle } = {};
@@ -966,6 +1011,7 @@ const EmployeePage = ({ onViewEmployee }: EmployeePageProps) => {
               { name: "Телефон", align: "left" },
               { name: "Адрес", align: "left" },
               { name: "Бухгалтерия", align: "center" },
+              { name: "Финансы инвесторов", align: "center" },
             ]}
             data={tableData}
             onRowDoubleClick={handleRowDoubleClick}

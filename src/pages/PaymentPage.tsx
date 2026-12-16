@@ -71,10 +71,15 @@ const PaymentPage = () => {
 
   // Запрещающие права: кода нет — показываем, как и раньше. Директорам и
   // суперадминам denyPermission отвечает «можно» всегда, так и задумано.
-  const showInvestor = denyPermission("FORBID_PAYMENT_INVESTOR");
+  // Администратору фильтр инвестора/пула нужен для работы с журналом даже
+  // тогда, когда ему отдельно скрыты финансовые показатели инвесторов.
+  const showInvestor =
+    hasRole("админ") || denyPermission("FORBID_PAYMENT_INVESTOR");
   const showEmployee = denyPermission("FORBID_PAYMENT_EMPLOYEE");
   const showPaymentType = denyPermission("FORBID_PAYMENT_TYPE");
-  const showPaymentIncome = hasPermission("MANAGE_ACCOUNTING", true);
+  const showPaymentIncome =
+    hasRole(["директор", "суперадмин"]) ||
+    authInfo?.employee.permissions.includes("MANAGE_ACCOUNTING");
   const paymentAcceptance = authInfo?.employee.paymentAcceptance ?? true;
   const [investorName, setInvestorName] = usePersistedState(
     "paymentsJournal.investorName",

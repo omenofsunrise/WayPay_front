@@ -35,6 +35,10 @@ export const PERMISSION_DEFINITIONS: PermissionDefinition[] = [
   },
   { code: "FORBID_PAYMENT_TYPE", description: "Скрыть тип платежа" },
   {
+    code: "FORBID_INVESTOR_FINANCES",
+    description: "Скрыть инвестиции и текущий доход инвесторов",
+  },
+  {
     code: "FORBID_FINANCE_BUDGET",
     description: "Скрыть вкладку «Бюджет» в финансах",
   },
