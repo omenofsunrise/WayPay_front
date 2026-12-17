@@ -193,6 +193,56 @@ const guarantorsFromCreateRequest = (data: any): GuarantorItem[] => {
 
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
+const toDateOnly = (value: Date | string | null | undefined) => {
+  if (!value) return null;
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString().slice(0, 10);
+};
+
+/**
+ * Снимок всех редактируемых полей, кроме даты начала выплат. Он позволяет
+ * отправить точечный PATCH, только когда пользователь действительно менял
+ * одну дату, и не потерять другие правки формы.
+ */
+const creditWithoutStartDateFingerprint = (request: CreateCreditRequest) =>
+  JSON.stringify({
+    discountAmount: request.discountAmount || 0,
+    discountBasis: request.discountAmount ? request.discountBasis ?? null : null,
+    clientId: request.clientId,
+    name: request.name ?? "",
+    creditTypeId: request.creditTypeId ?? null,
+    investorId: request.investorId ?? null,
+    poolId: request.poolId ?? null,
+    creditDate: toDateOnly(request.creditDate),
+    firstPayment: Number(request.firstPayment),
+    termMonths: Number(request.termMonths),
+    turnOfRounding: Boolean(request.turnOfRounding),
+    // Старые договоры хранят null, а форма показывает «наличные» по умолчанию.
+    // Для определения пользовательских изменений это одно и то же состояние.
+    paymentMethod: request.paymentMethod ?? "cash",
+    inDebt: Boolean(request.inDebt),
+    debtComment: request.debtComment ?? "",
+    products: request.products.map((product) => ({
+      name: product.name,
+      price: Number(product.price),
+      surcharge: product.surcharge ?? null,
+      surchargeAmount: product.surchargeAmount ?? null,
+    })),
+    guarantors: (request.guarantors ?? []).map((guarantor) => ({
+      clientId: guarantor.clientId ?? null,
+      guarantorId: guarantor.guarantorId ?? null,
+      guarantor: guarantor.guarantor
+        ? {
+            fullName: guarantor.guarantor.fullName,
+            phone: guarantor.guarantor.phone,
+            birthdate: toDateOnly(guarantor.guarantor.birthdate),
+            address: guarantor.guarantor.address ?? null,
+            doc: guarantor.guarantor.doc ?? null,
+          }
+        : null,
+    })),
+  });
+
 const NewCreditPage = () => {
   const navigate = useNavigate();
   const { authInfo } = useAuth();
@@ -244,9 +294,12 @@ const NewCreditPage = () => {
     []
   );
   const nameAutoFilledRef = useRef(false);
+  const initialCreditFingerprintRef = useRef<string | null>(null);
+  const initialStartPaymentDateRef = useRef<string | null>(null);
   const {
     createCredit,
     updateCredit,
+    updateCreditStartDate,
     getCreateCreditRequest,
     isLoading: isCreditLoading,
   } = useCredit();
@@ -483,7 +536,32 @@ const NewCreditPage = () => {
             }
           }
 
-          setGuarantors(guarantorsFromCreateRequest(creditData));
+          const loadedGuarantors = guarantorsFromCreateRequest(creditData);
+          setGuarantors(loadedGuarantors);
+
+          initialStartPaymentDateRef.current = toDateOnly(
+            creditData.startPaymentDay
+          );
+          initialCreditFingerprintRef.current =
+            creditWithoutStartDateFingerprint({
+              discountAmount: creditData.discountAmount ?? 0,
+              discountBasis: creditData.discountBasis ?? null,
+              clientId: creditData.clientId,
+              name: creditData.name ?? "",
+              creditTypeId: creditData.creditTypeId ?? null,
+              investorId: creditData.investorId ?? undefined,
+              poolId: creditData.poolId ?? undefined,
+              creditDate: new Date(creditData.creditDate),
+              firstPayment: Number(creditData.firstPayment),
+              termMonths: Number(creditData.termMonths),
+              startPaymentDay: new Date(creditData.startPaymentDay),
+              turnOfRounding: Boolean(creditData.turnOfRounding),
+              paymentMethod: creditData.paymentMethod ?? null,
+              inDebt: Boolean(creditData.inDebt),
+              debtComment: creditData.debtComment ?? "",
+              products: creditData.products,
+              guarantors: loadedGuarantors.map(toGuarantorRequest),
+            });
 
           if (creditData.creditTypeId) {
             setSelectedObjectType({
@@ -779,8 +857,10 @@ const NewCreditPage = () => {
     if (
       !client ||
       !contractDate ||
+      !startPaymentDate ||
       (requiresInvestmentSource && !investor && !selectedPool)
     ) {
+      setSubmitError("Заполните клиента, даты и источник финансирования");
       return;
     }
 
@@ -844,6 +924,25 @@ const NewCreditPage = () => {
       let createdCredit;
 
       if (isEditMode && id) {
+        const currentStartPaymentDate = toDateOnly(
+          creditData.startPaymentDay
+        );
+        const onlyStartDateChanged =
+          currentStartPaymentDate !== initialStartPaymentDateRef.current &&
+          creditWithoutStartDateFingerprint(creditData) ===
+            initialCreditFingerprintRef.current;
+
+        if (onlyStartDateChanged) {
+          await updateCreditStartDate(
+            parseInt(id),
+            creditData.startPaymentDay
+          );
+          localStorage.removeItem(CREDIT_DRAFT_STORAGE_KEY);
+          setHasDraft(false);
+          navigate("/credits");
+          return;
+        }
+
         const updateData = {
           ...creditData,
           id: parseInt(id),
@@ -894,10 +993,14 @@ const NewCreditPage = () => {
     parseAmount,
     createCredit,
     updateCredit,
+    updateCreditStartDate,
     navigate,
     markupType,
     selectedObjectType,
     creditName,
+    debtComment,
+    paymentMethod,
+    paymentMethodEnabled,
     isEditMode,
     id,
     inDebt,
