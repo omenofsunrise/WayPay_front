@@ -19,6 +19,7 @@ import Tabs from "../components/ui/fields/Tabs";
 import PaginationLayout from "../components/ui/Layouts/PaginationLayout";
 import { useNavigate } from "react-router-dom";
 import useCredit from "../api/hooks/useCredit";
+import { useAccumulatedCredits } from "../hooks/useAccumulatedCredits";
 import type { Credit } from "../api/types/credit";
 import useExport from "../api/hooks/useExport";
 import creditService from "../api/services/creditService";
@@ -82,8 +83,6 @@ const CreditControlPage = () => {
   const uiSettings = useUiSettings();
   const { setRightAction } = useTopMenuActions();
   const isListMode = uiSettings.creditsDisplayMode === "list";
-  const [accumulatedItems, setAccumulatedItems] = useState<Credit[]>([]);
-  const accumulatedItemsRef = useRef<Credit[]>([]);
   const [hasMore, setHasMore] = useState(true);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const loadMoreSentinelRef = useRef<HTMLDivElement | null>(null);
@@ -200,6 +199,12 @@ const CreditControlPage = () => {
     acceptCredit,
     acceptCredits,
   } = useCredit();
+  const {
+    accumulatedItems,
+    accumulatedItemsRef,
+    setAccumulatedItems,
+    handleToggleFavourite,
+  } = useAccumulatedCredits(toggleFavourite);
   const navigate = useNavigate();
   const [approvalStatus, setApprovalStatus] = useState<string>(
     () => savedFilters?.approvalStatus ?? ""
@@ -592,7 +597,6 @@ const CreditControlPage = () => {
           return true;
         });
 
-        accumulatedItemsRef.current = restored;
         setAccumulatedItems(restored);
         setHasMore(restored.length < total && restored.length > 0);
         setIsLoadingMore(false);
@@ -611,7 +615,6 @@ const CreditControlPage = () => {
       const items = result.items || [];
       const next =
         currentPage === 1 ? items : [...accumulatedItemsRef.current, ...items];
-      accumulatedItemsRef.current = next;
       setAccumulatedItems(next);
       setHasMore(next.length < (result.totalCount || 0) && items.length > 0);
     }
@@ -619,6 +622,8 @@ const CreditControlPage = () => {
       setIsLoadingMore(false);
     }
   }, [
+    accumulatedItemsRef,
+    setAccumulatedItems,
     buildCreditParams,
     currentPage,
     itemsPerPage,
@@ -648,7 +653,6 @@ const CreditControlPage = () => {
       return;
     }
 
-    accumulatedItemsRef.current = [];
     setAccumulatedItems([]);
     setHasMore(true);
     if (isListMode) {
@@ -657,6 +661,7 @@ const CreditControlPage = () => {
       setCurrentPage(1);
     }
   }, [
+    setAccumulatedItems,
     isListMode,
     contractNumber,
     investorName,
@@ -963,7 +968,7 @@ const CreditControlPage = () => {
           key={`star-${credit.id}`}
           onClick={(e) => {
             e.stopPropagation();
-            toggleFavourite(credit.id);
+            handleToggleFavourite(credit);
           }}
         >
           <svg
@@ -987,7 +992,7 @@ const CreditControlPage = () => {
           key={`star-${credit.id}`}
           onClick={(e) => {
             e.stopPropagation();
-            toggleFavourite(credit.id);
+            handleToggleFavourite(credit);
           }}
         >
           <svg
@@ -1522,7 +1527,7 @@ const CreditControlPage = () => {
                     setIsViewModalOpen(true);
                   }
                 }}
-                onToggleFavourite={(credit) => toggleFavourite(credit.id)}
+                onToggleFavourite={handleToggleFavourite}
                 contextMenuActions={tableActions}
               />
 

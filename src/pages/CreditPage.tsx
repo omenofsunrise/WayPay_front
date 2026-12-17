@@ -21,6 +21,7 @@ import Tabs from "../components/ui/fields/Tabs";
 import PaginationLayout from "../components/ui/Layouts/PaginationLayout";
 import { useNavigate, useParams } from "react-router-dom";
 import useCredit from "../api/hooks/useCredit";
+import { useAccumulatedCredits } from "../hooks/useAccumulatedCredits";
 import {
   InvestmentSourceType,
   type Credit,
@@ -256,8 +257,6 @@ const CreditPage = () => {
   const uiSettings = useUiSettings();
   const isListMode = uiSettings.creditsDisplayMode === "list";
   const { setRightAction } = useTopMenuActions();
-  const [accumulatedItems, setAccumulatedItems] = useState<Credit[]>([]);
-  const accumulatedItemsRef = useRef<Credit[]>([]);
   const [hasMore, setHasMore] = useState(true);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const loadMoreSentinelRef = useRef<HTMLDivElement | null>(null);
@@ -396,6 +395,12 @@ const CreditPage = () => {
     acceptCredit,
     acceptCredits,
   } = useCredit();
+  const {
+    accumulatedItems,
+    accumulatedItemsRef,
+    setAccumulatedItems,
+    handleToggleFavourite,
+  } = useAccumulatedCredits(toggleFavourite);
 
   // Сохранённая страница может оказаться за пределами выдачи: фильтр сузили,
   // платежи закрыли. Тогда человек увидел бы пустоту — возвращаем в начало.
@@ -1344,7 +1349,6 @@ const CreditPage = () => {
           return true;
         });
 
-        accumulatedItemsRef.current = restored;
         setAccumulatedItems(restored);
         setHasMore(restored.length < total && restored.length > 0);
         setIsLoadingMore(false);
@@ -1369,7 +1373,6 @@ const CreditPage = () => {
               ...accumulatedItemsRef.current,
               ...items.filter((c) => !existingIds.has(c.id)),
             ];
-      accumulatedItemsRef.current = next;
       setAccumulatedItems(next);
       setHasMore(next.length < (result.totalCount || 0) && items.length > 0);
     }
@@ -1377,6 +1380,8 @@ const CreditPage = () => {
       setIsLoadingMore(false);
     }
   }, [
+    accumulatedItemsRef,
+    setAccumulatedItems,
     currentPage,
     includeAllStates,
     clientFullName,
@@ -1419,7 +1424,6 @@ const CreditPage = () => {
       return;
     }
 
-    accumulatedItemsRef.current = [];
     setAccumulatedItems([]);
     setHasMore(true);
     if (isListMode) {
@@ -1428,6 +1432,7 @@ const CreditPage = () => {
       setCurrentPage(1);
     }
   }, [
+    setAccumulatedItems,
     isListMode,
     contractNumber,
     investorName,
@@ -2103,7 +2108,7 @@ const CreditPage = () => {
           key={`star-${credit.id}`}
           onClick={(e) => {
             e.stopPropagation();
-            toggleFavourite(credit.id);
+            handleToggleFavourite(credit);
           }}
         >
           <svg
@@ -2127,7 +2132,7 @@ const CreditPage = () => {
           key={`star-${credit.id}`}
           onClick={(e) => {
             e.stopPropagation();
-            toggleFavourite(credit.id);
+            handleToggleFavourite(credit);
           }}
         >
           <svg
@@ -2628,7 +2633,7 @@ const CreditPage = () => {
                     setIsViewModalOpen(true);
                   }
                 }}
-                onToggleFavourite={(credit) => toggleFavourite(credit.id)}
+                onToggleFavourite={handleToggleFavourite}
                 contextMenuActions={tableActions}
               />
 
