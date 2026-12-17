@@ -73,6 +73,15 @@ class CreditService {
     }
   }
 
+  async updateCreditStartDate(
+    creditId: number,
+    startPaymentDay: Date,
+  ): Promise<void> {
+    await apiClient.patch(`/Credit/${creditId}/start-date`, {
+      startPaymentDay,
+    });
+  }
+
   async toggleCredit(id: number) {
     await apiClient.put(`/Credit/${id}/toggle-favourite`);
   }

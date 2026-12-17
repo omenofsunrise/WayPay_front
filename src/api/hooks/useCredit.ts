@@ -100,6 +100,22 @@ const useCredit = () => {
     }
   }, []);
 
+  const updateCreditStartDate = useCallback(async (
+    creditId: number,
+    startPaymentDay: Date,
+  ): Promise<void> => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      await creditService.updateCreditStartDate(creditId, startPaymentDay);
+    } catch (err) {
+      setError(err instanceof Error ? err : new Error('Failed to update credit start date'));
+      throw err;
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
   const getDocsData = useCallback(async (id?: number): Promise<CreditDocs | null> => {
     if (!id) return null;
     
@@ -293,6 +309,7 @@ const useCredit = () => {
     deleteCredit,
     getDocsData,
     updateCredit,
+    updateCreditStartDate,
     getCreateCreditRequest,
     setInvestmentSource,
     getCreditListByClient,
