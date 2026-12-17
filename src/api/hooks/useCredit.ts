@@ -3,6 +3,11 @@ import creditService from '../services/creditService';
 import type { Credit, CreditParams, CreateCreditRequest, CreditResponse, CreditDocs, UpdateCreditRequest, SetInvestmentSourceRequest, CreditListResponse } from '../types/credit';
 import type { PaginatedResponse, PaginationParams } from '../types/common';
 
+export const toggleFavouriteInList = (items: Credit[], id: number) =>
+  items.map(credit =>
+    credit.id === id ? { ...credit, isFavourite: !credit.isFavourite } : credit
+  );
+
 const useCredit = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null | Error>(null);
@@ -132,30 +137,18 @@ const useCredit = () => {
     }
   }, []);
 
-  const toggleFavourite = useCallback(async (id: number) => {
+  const toggleFavourite = useCallback(async (id: number): Promise<boolean> => {
     try {
       await creditService.toggleCredit(id);
-      setData(prev => {
-        if (!prev) return null;
-        return {
-          ...prev,
-          items: prev.items.map(credit =>
-            credit.id === id ? { ...credit, isFavourite: !credit.isFavourite } : credit
-          )
-        };
-      });
-      setInvestorCredits(prev => {
-        if (!prev) return null;
-        return {
-          ...prev,
-          items: prev.items.map(credit =>
-            credit.id === id ? { ...credit, isFavourite: !credit.isFavourite } : credit
-          )
-        };
-      });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to toggle favorite');
+    } catch {
+      return false;
     }
+
+    const update = <T extends PaginatedResponse<Credit>>(prev: T | null) =>
+      prev && { ...prev, items: toggleFavouriteInList(prev.items, id) };
+    setData(update);
+    setInvestorCredits(update);
+    return true;
   }, []);
 
   const toggleTerminated = useCallback(async (id: number): Promise<boolean> => {
