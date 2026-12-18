@@ -73,11 +73,11 @@ const CreateNoteModal: React.FC<CreateNoteModalProps> = ({
       if (created !== false) {
         handleCancel();
       } else {
-        setSubmitError('Не удалось загрузить чек. Попробуйте ещё раз.');
+        setSubmitError('Не удалось загрузить файл. Попробуйте ещё раз.');
       }
     } catch (error) {
       console.error('Ошибка при создании заметки:', error);
-      setSubmitError('Не удалось загрузить чек. Попробуйте ещё раз.');
+      setSubmitError('Не удалось загрузить файл. Попробуйте ещё раз.');
     } finally {
       setIsSubmitting(false);
     }
