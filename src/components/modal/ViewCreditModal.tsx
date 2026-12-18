@@ -1329,20 +1329,26 @@ const ViewCreditModal: React.FC<ViewCreditModalProps> = ({
   const handleCreateNote = async (noteData: {
     content: string;
     file?: File;
-    remindDate?: Date;
+    remindDate?: string;
   }) => {
-    if (noteData.content.trim() && id) {
-      await createNote({
+    if (!noteData.content.trim() || !id) return false;
+
+    const result = await createNote({
         noteableType: NOTEABLE_TYPES.CREDIT,
         noteableId: Number(id),
         content: noteData.content,
         file: noteData.file,
-        remindDate: noteData.remindDate,
+        remindDate: noteData.remindDate
+          ? new Date(noteData.remindDate)
+          : undefined,
       });
-      setNewNoteContent("");
-      setIsNoteModalOpen(false);
-      getCreditNotes(Number(id));
-    }
+
+    if (!result) return false;
+
+    setNewNoteContent("");
+    setIsNoteModalOpen(false);
+    await getCreditNotes(Number(id));
+    return true;
   };
 
   const handleCancelNote = () => {

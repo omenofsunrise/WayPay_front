@@ -19,7 +19,7 @@ interface CreateNoteModalProps {
     file?: File; 
     attachmentInfo?: Attachment; 
     remindDate?: string;
-  }) => void;
+  }) => Promise<boolean | void> | boolean | void;
   noteContent: string;
   onNoteContentChange: (content: string) => void;
   initialFile?: File | null;
@@ -40,6 +40,8 @@ const CreateNoteModal: React.FC<CreateNoteModalProps> = ({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
   const [remindDate, setRemindDate] = useState<string>('')
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
 
   useEffect(() => {
     if (initialFile) {
@@ -55,20 +57,37 @@ const CreateNoteModal: React.FC<CreateNoteModalProps> = ({
     }
   }, [attachmentInfo]);
 
-  const handleCreate = () => {
-    onCreate({
-      content: noteContent,
-      file: attachedFile || undefined,
-      attachmentInfo: attachmentData || undefined,
-      remindDate: remindDate || undefined
-    });
-    handleCancel();
+  const handleCreate = async () => {
+    if (isSubmitting || !noteContent.trim()) return;
+
+    setIsSubmitting(true);
+    setSubmitError('');
+    try {
+      const created = await onCreate({
+        content: noteContent,
+        file: attachedFile || undefined,
+        attachmentInfo: attachmentData || undefined,
+        remindDate: remindDate || undefined
+      });
+
+      if (created !== false) {
+        handleCancel();
+      } else {
+        setSubmitError('Не удалось загрузить чек. Попробуйте ещё раз.');
+      }
+    } catch (error) {
+      console.error('Ошибка при создании заметки:', error);
+      setSubmitError('Не удалось загрузить чек. Попробуйте ещё раз.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleCancel = () => {
     setAttachedFile(null);
     setAttachmentData(null);
     setRemindDate('');
+    setSubmitError('');
     onNoteContentChange('');
     onClose();
   };
@@ -204,16 +223,18 @@ const CreateNoteModal: React.FC<CreateNoteModalProps> = ({
             </AttachmentPreviewContainer>
           )}
 
+          {submitError && <SubmitError role="alert">{submitError}</SubmitError>}
+
           <ButtonContainer>
-            <GrayButton style={{width: "100px"}} onClick={handleCancel}>
+            <GrayButton style={{width: "100px"}} onClick={handleCancel} disabled={isSubmitting}>
               Отменить
             </GrayButton>
             <DarkCyanButton 
               style={{width: "100px"}} 
               onClick={handleCreate}
-              disabled={!noteContent.trim()}
+              disabled={!noteContent.trim() || isSubmitting}
             >
-              Создать
+              {isSubmitting ? 'Загрузка...' : 'Создать'}
             </DarkCyanButton>
           </ButtonContainer>
         </NoteModalWrapper>
@@ -221,6 +242,12 @@ const CreateNoteModal: React.FC<CreateNoteModalProps> = ({
     </ModalOverlay>
   );
 };
+
+const SubmitError = styled.div`
+  color: #c62828;
+  font-size: 13px;
+  line-height: 1.4;
+`;
 
 const ModalOverlay = styled.div<{ isOpen: boolean }>`
   display: ${({ isOpen }) => (isOpen ? 'flex' : 'none')};
