@@ -36,24 +36,36 @@ class NoteService {
 
   async createNote(noteData: CreateNoteRequest): Promise<Note> {
     const formData = new FormData();
-    
-    formData.append('noteableType', noteData.noteableType);
-    formData.append('noteableId', noteData.noteableId.toString());
-    formData.append('content', noteData.content);
-    
-    
+
+    const noteableTypeValue: Record<NoteableType, string> = {
+      credit: '1',
+      client: '2',
+      payment: '3',
+    };
+
+    // Используем точные имена полей DTO и числовое значение enum, чтобы
+    // ASP.NET FormModelBinder одинаково обрабатывал запрос во всех окружениях.
+    formData.append('NoteableType', noteableTypeValue[noteData.noteableType]);
+    formData.append('NoteableId', noteData.noteableId.toString());
+    formData.append('Content', noteData.content.trim());
+
     if (noteData.remindDate) {  
-      formData.append('remindDate', noteData.remindDate);
+      formData.append('RemindDate', noteData.remindDate.toISOString());
     }
-    
+
     if (noteData.file) {
-      formData.append('file', noteData.file, noteData.file.name);
+      formData.append('File', noteData.file, noteData.file.name);
     }
 
     const response = await apiClient.post<Note>('/Note', formData, {
       // Вложение сначала проходит через backend, а затем загружается в
       // файловый сервис. Общего таймаута клиента (10 секунд) для этого мало.
       timeout: 120_000,
+      // У apiClient по умолчанию application/json. Для FormData заголовок
+      // должен сформировать браузер вместе с корректным boundary.
+      headers: {
+        'Content-Type': undefined,
+      },
     });
     
     return response.data;
