@@ -47,13 +47,13 @@ class NoteService {
     }
     
     if (noteData.file) {
-      formData.append('file', noteData.file);
+      formData.append('file', noteData.file, noteData.file.name);
     }
 
     const response = await apiClient.post<Note>('/Note', formData, {
-      headers: {
-        'Content-Type': 'multipart/form-data',
-      },
+      // Вложение сначала проходит через backend, а затем загружается в
+      // файловый сервис. Общего таймаута клиента (10 секунд) для этого мало.
+      timeout: 120_000,
     });
     
     return response.data;

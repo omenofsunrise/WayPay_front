@@ -566,7 +566,7 @@ const ChatPage = () => {
   }, [currentChat]);
 
   const handleCreateNote = useCallback(async (noteData: { content: string; file?: File; attachmentInfo?: Attachment }) => {
-    if (!selectedCreditId || !noteData.content) return;
+    if (!selectedCreditId || !noteData.content) return false;
     console.log(selectedCreditId);
     
     try {
@@ -596,10 +596,13 @@ const ChatPage = () => {
         setNoteContent('');
         
         console.log('Заметка успешно создана:', result);
+        return true;
       }
+
+      return false;
     } catch (error) {
       console.error('Ошибка при создании заметки:', error);
-      alert('Ошибка при создании заметки');
+      return false;
     }
   }, [selectedCreditId, selectedMessage]);
 
@@ -625,7 +628,7 @@ const ChatPage = () => {
   };
 
   const handleCreateNoteModalCreate = useCallback((noteData: { content: string; file?: File; attachmentInfo?: Attachment }) => {
-    handleCreateNote(noteData);
+    return handleCreateNote(noteData);
   }, [handleCreateNote]);
 
   const handleCloseCreateNoteModal = useCallback(() => {
