@@ -83,6 +83,7 @@ const PaymentIncomePage = () => {
   // Запрещающие права: у кого права нет — видит итоги, как и раньше.
   const showTotalIncome = denyPermission("FORBID_TOTAL_INCOME");
   const showTotalPayouts = denyPermission("FORBID_TOTAL_PAYOUTS");
+  const paymentAcceptance = authInfo?.employee.paymentAcceptance ?? true;
   const [selectedMonth, setSelectedMonth] = useState(
     currentDate.getMonth() + 1
   );
@@ -307,7 +308,9 @@ const PaymentIncomePage = () => {
             : "",
           "Тип платежа": payment.type === "cash" ? "Наличными" : "Картой",
           "Платёж принял": payment.investorNickname || "",
-          Подтверждён: payment.accepted ? "Да" : "Нет",
+          ...(paymentAcceptance
+            ? { Подтверждён: payment.accepted ? "Да" : "Нет" }
+            : {}),
         }),
       });
     } catch (error) {
@@ -394,7 +397,8 @@ const PaymentIncomePage = () => {
         return (
           payment &&
           !payment.accepted &&
-          authInfo?.employee.permissions.includes("MANAGE_ACCOUNTING")
+          authInfo?.employee.permissions.includes("MANAGE_ACCOUNTING") &&
+          paymentAcceptance
         );
       },
     },
@@ -531,7 +535,11 @@ const PaymentIncomePage = () => {
               { name: "Дата платежа", isSortable: true, align: "right" },
               { name: "Доход с платежа, руб", align: "right" },
               { name: "Платёж принял", align: "left" },
-              { name: "Подтверждён", align: "center" },
+              {
+                name: "Подтверждён",
+                align: "center",
+                isHidden: !paymentAcceptance,
+              },
             ]}
             data={tableData}
             onSort={handleSort}
