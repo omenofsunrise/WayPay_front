@@ -848,7 +848,7 @@ const InvestorReportPage = () => {
     }
   };
 
-  const handlePayoutSubmit = async () => {
+  const handlePayoutSubmit = async (payoutDate?: string) => {
     if (!selectedInvestorId || !payoutAmount || !currentInvestor || !report)
       return;
 
@@ -866,6 +866,7 @@ const InvestorReportPage = () => {
 
     try {
       await addPayout({
+        payoutDate,
         investorId: Number(selectedInvestorId),
         amount: numericAmount,
         payoutSource: payoutSource,

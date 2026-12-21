@@ -1565,7 +1565,7 @@ const InvestorsPoolPage = ({
     }
   };
 
-  const handlePayoutSubmit = async () => {
+  const handlePayoutSubmit = async (payoutDate?: string) => {
     if (
       !selectedInvestorForPayout ||
       !payoutAmount ||
@@ -1577,6 +1577,7 @@ const InvestorsPoolPage = ({
 
     try {
       await addPayout({
+        payoutDate,
         investorId: selectedInvestorForPayout.id,
         amount: numericAmount,
         payoutSource: payoutSource,

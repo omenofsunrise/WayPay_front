@@ -1,3 +1,5 @@
+import { OperationFields } from "../OperationFields";
+import { useOperationDate } from "../useOperationDate";
 import React from 'react';
 import BaseModal from '../BASE/modalCRUBase';
 import CustomInput from '../../ui/fields/CustomInput';
@@ -5,7 +7,7 @@ import CustomInput from '../../ui/fields/CustomInput';
 interface OutcomeModalProps {
     show: boolean;
     onClose: () => void;
-    onSave: (e: React.FormEvent) => Promise<boolean> | void;
+    onSave: (date?: string) => Promise<boolean> | void;
     newOutcome: {
         amount: string;
         comment: string;
@@ -63,6 +65,7 @@ const OutcomeModal: React.FC<OutcomeModalProps> = ({
 
     const handleSave = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (operation.invalid) return;
         
         if (!newOutcome.amount) {
             alert('Пожалуйста, укажите сумму');
@@ -70,7 +73,7 @@ const OutcomeModal: React.FC<OutcomeModalProps> = ({
         }
 
         try {
-            await onSave(e);
+            await onSave(operation.iso);
             setNewOutcome({ amount: '', comment: '' });
             setDisplayAmount('');
         } catch (error) {
@@ -78,6 +81,7 @@ const OutcomeModal: React.FC<OutcomeModalProps> = ({
         }
     };
 
+    const operation = useOperationDate(show, "Дата операции");
     if (!show) return null;
 
     return (
@@ -86,9 +90,10 @@ const OutcomeModal: React.FC<OutcomeModalProps> = ({
             onClose={onClose}
             onCancel={onClose}
             onSave={handleSave}
-            isSaveDisabled={!newOutcome.amount}
+            isSaveDisabled={operation.invalid || !newOutcome.amount}
         >
-            <div style={{ display: "flex", flexDirection: "column", gap: "20px", padding: "20px" }}>
+            <OperationFields $padded>
+                {operation.field}
                 <CustomInput
                     type="text"
                     value={displayAmount}
@@ -98,11 +103,12 @@ const OutcomeModal: React.FC<OutcomeModalProps> = ({
                     required
                 />
                 <CustomInput
+                    type="text"
                     value={newOutcome.comment}
                     onChange={(e) => setNewOutcome({...newOutcome, comment: e.target.value})}
                     placeholder="Введите комментарий"
                 />
-            </div>
+            </OperationFields>
         </BaseModal>
     );
 };

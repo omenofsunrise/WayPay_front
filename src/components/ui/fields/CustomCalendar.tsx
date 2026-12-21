@@ -14,6 +14,8 @@ interface DateInputProps {
   value?: string;
   placeholder?: string;
   onChange?: (date: string) => void;
+  clearable?: boolean;
+  onInvalidInput?: (invalid: boolean) => void;
   onReset?: () => void;
 }
 
@@ -83,6 +85,8 @@ const CustomCalendar: React.FC<DateInputProps> = ({
   value = "",
   placeholder = "Выберите дату",
   onChange,
+  clearable = false,
+  onInvalidInput,
   onReset,
 }) => {
   const [isPickerOpen, setIsPickerOpen] = useState(false);
@@ -198,13 +202,15 @@ const CustomCalendar: React.FC<DateInputProps> = ({
       setInputValue(formatted);
 
       const parsed = parseDisplayString(formatted);
+      onInvalidInput?.(!!formatted && !parsed);
+      if (!formatted && onInvalidInput) onChange?.("");
       if (parsed) {
         setSelectedDate(parsed.date);
         setCurrentDate(parsed.date);
         onChange?.(parsed.iso);
       }
     },
-    [onChange]
+    [onChange, onInvalidInput]
   );
 
   const handleManualKeyDown = useCallback(
@@ -228,10 +234,10 @@ const CustomCalendar: React.FC<DateInputProps> = ({
   const handleManualBlur = useCallback(() => {
     if (inputValue.length === 0) return;
     const parsed = parseDisplayString(inputValue);
-    if (!parsed) {
+    if (!parsed && !onInvalidInput) {
       setInputValue(formatDisplayString(selectedDate));
     }
-  }, [inputValue, selectedDate]);
+  }, [inputValue, selectedDate, onInvalidInput]);
 
   const handleDateSelect = (date: Date) => {
     const utcDate = new Date(
@@ -395,7 +401,7 @@ const CustomCalendar: React.FC<DateInputProps> = ({
 
   return (
     <Container ref={containerRef}>
-      <Field>
+      <Field $clearable={clearable}>
         {prefix && <Prefix>{prefix}</Prefix>}
         <EditableInput
           ref={inputRef}
@@ -410,6 +416,16 @@ const CustomCalendar: React.FC<DateInputProps> = ({
           inputMode="numeric"
           maxLength={10}
         />
+        {clearable && inputValue && (
+          <ResetButton
+            type="button"
+            onClick={handleReset}
+            aria-label="Сбросить дату"
+            title="Сбросить дату"
+          >
+            ×
+          </ResetButton>
+        )}
         <CalendarIconButton
           type="button"
           onClick={() => setIsPickerOpen((prev) => !prev)}
@@ -537,7 +553,7 @@ const Container = styled.div`
   color: black;
 `;
 
-const Field = styled.div`
+const Field = styled.div<{ $clearable: boolean }>`
   display: flex;
   align-items: center;
   padding: 10px 12px;
@@ -548,8 +564,17 @@ const Field = styled.div`
   background-color: white;
   width: 100%;
   transition: border-color 0.2s ease;
-  height: auto;
+  height: ${({ $clearable }) => ($clearable ? "38px" : "auto")};
   max-height: 38px;
+
+  ${({ $clearable }) => $clearable && `
+    input { flex: 1 1 0; }
+    @media (max-width: 410px) {
+      padding-inline: 6px;
+      span { font-size: 12px; }
+      input { min-width: 76px; font-size: 13px; }
+    }
+  `};
   box-sizing: border-box;
   color: black;
 
@@ -602,6 +627,18 @@ const CalendarIconButton = styled.button`
 
   &:focus {
     outline: none;
+  }
+`;
+
+const ResetButton = styled(CalendarIconButton)`
+  flex: 0 0 24px;
+  height: 24px;
+  margin-left: 4px;
+  font-size: 22px;
+  line-height: 1;
+
+  &:focus-visible {
+    outline: 2px solid #007d88;
   }
 `;
 

@@ -10,6 +10,7 @@ export interface InvestorPayout {
 export interface CreateInvestorPayoutDto {
   investorId: number;
   amount: number;
+  payoutDate?: string;
   payoutSource?: PayoutSource;
 }
 

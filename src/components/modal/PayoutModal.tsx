@@ -1,3 +1,5 @@
+import { OperationFields } from "./OperationFields";
+import { useOperationDate } from "./useOperationDate";
 import { useState, useEffect } from "react";
 import styled from "styled-components";
 import CustomInput from "../ui/fields/CustomInput";
@@ -10,7 +12,7 @@ interface PayoutModalProps {
   onClose: () => void;
   amount: string;
   onAmountChange: (value: string) => void;
-  onSubmit: () => void;
+  onSubmit: (payoutDate?: string) => void;
   maxAmount: number;
   balance?: number | null;
   isLoading: boolean;
@@ -216,13 +218,14 @@ const PayoutModal = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (operation.invalid) return;
     const numericAmount = Number(amount);
 
     if (!validateAmount(numericAmount)) {
       return;
     }
 
-    onSubmit();
+    onSubmit(operation.iso);
   };
 
   const formattedAmount = amount ? formatNumber(amount) : "";
@@ -231,6 +234,7 @@ const PayoutModal = ({
       ? null
       : getMaxAmountForSource();
 
+  const operation = useOperationDate(isOpen, "Дата выплаты");
   if (!isOpen) return null;
 
   return (
@@ -239,7 +243,7 @@ const PayoutModal = ({
       onClose={onClose}
       onCancel={onClose}
       onSave={handleSubmit}
-      isSaveDisabled={!amount || isLoading}
+      isSaveDisabled={operation.invalid || !amount || isLoading}
       isSubmitting={isLoading}
       saveButtonText="Выплатить"
     >
@@ -315,19 +319,22 @@ const PayoutModal = ({
           )}
         </IncomeInfo>
 
-        <InputContainer>
-          <CustomInput
-            type="text"
-            value={formattedAmount}
-            onChange={handleAmountChange}
-            placeholder={`Введите сумму выплаты из ${getSourceName()}`}
-          />
-          {maxSourceAmount != null && (
-            <AmountHint>
-              Максимально доступно: {formatMoney(maxSourceAmount.toString())}
-            </AmountHint>
-          )}
-        </InputContainer>
+        <OperationFields>
+          {operation.field}
+          <InputContainer>
+            <CustomInput
+              type="text"
+              value={formattedAmount}
+              onChange={handleAmountChange}
+              placeholder={`Введите сумму выплаты из ${getSourceName()}`}
+            />
+            {maxSourceAmount != null && (
+              <AmountHint>
+                Максимально доступно: {formatMoney(maxSourceAmount.toString())}
+              </AmountHint>
+            )}
+          </InputContainer>
+        </OperationFields>
 
         {error && <ErrorMessage>{error}</ErrorMessage>}
         {warning && <WarningMessage>{warning}</WarningMessage>}

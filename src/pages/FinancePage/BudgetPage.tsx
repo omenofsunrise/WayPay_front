@@ -417,9 +417,10 @@ const BudgetPage = () => {
     setIsInvestorModalOpen(false);
   };
 
-  const handleAddIncome = async () => {
+  const handleAddIncome = async (date?: string) => {
     try {
       const incomeData: CreateBudgetIncomeDto = {
+        date,
         amount: parseFloat(newIncome.amount),
         comment: newIncome.comment,
         companyShare: newIncome.companyShare,
@@ -459,9 +460,10 @@ const BudgetPage = () => {
     }
   };
 
-  const handleAddOutcome = async () => {
+  const handleAddOutcome = async (date?: string) => {
     try {
       const result = await createOutcome({
+        date,
         amount: parseFloat(newOutcome.amount),
         comment: newOutcome.comment,
       });
@@ -657,10 +659,7 @@ const BudgetPage = () => {
           setShowIncomeModal(false);
           setSelectedEntity(null);
         }}
-        onSave={async (e) => {
-          e.preventDefault();
-          await handleAddIncome();
-        }}
+        onSave={handleAddIncome}
         newIncome={newIncome}
         setNewIncome={setNewIncome}
         selectedEntity={selectedEntity}
@@ -678,10 +677,7 @@ const BudgetPage = () => {
       <OutcomeModal
         show={showOutcomeModal}
         onClose={() => setShowOutcomeModal(false)}
-        onSave={(e) => {
-          e.preventDefault();
-          handleAddOutcome();
-        }}
+        onSave={handleAddOutcome}
         newOutcome={newOutcome}
         setNewOutcome={setNewOutcome}
       />

@@ -23,6 +23,7 @@ export interface BudgetOutcome {
 }
 
 export interface CreateBudgetIncomeDto {
+  date?: string;
   amount: number;
   comment: string;
   investorId?: number;
@@ -32,6 +33,7 @@ export interface CreateBudgetIncomeDto {
 }
 
 export interface CreateBudgetOutcomeDto {
+  date?: string;
   amount: number;
   comment: string;
 }

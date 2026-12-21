@@ -247,11 +247,12 @@ const InvestorReportV2Page = () => {
     }
   };
 
-  const handlePayoutSubmit = async () => {
+  const handlePayoutSubmit = async (payoutDate?: string) => {
     if (!selectedInvestorId || !payoutAmount || !report || selectedInvestor?.isRemoved) return;
     const numericAmount = Number(payoutAmount.replace(/\D/g, ""));
     try {
       await addPayout({
+        payoutDate,
         investorId: Number(selectedInvestorId),
         amount: numericAmount,
         payoutSource,

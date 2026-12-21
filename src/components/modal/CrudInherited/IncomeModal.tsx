@@ -1,3 +1,5 @@
+import { OperationFields } from "../OperationFields";
+import { useOperationDate } from "../useOperationDate";
 import React from 'react';
 import BaseModal from '../BASE/modalCRUBase';
 import CustomInput from '../../ui/fields/CustomInput';
@@ -38,7 +40,7 @@ interface SelectedEntity {
 interface IncomeModalProps {
   show: boolean;
   onClose: () => void;
-  onSave: (e: React.FormEvent) => void;
+  onSave: (date?: string) => void;
   newIncome: {
     amount: string;
     comment: string;
@@ -259,6 +261,7 @@ const IncomeModal: React.FC<IncomeModalProps> = ({
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (operation.invalid) return;
 
     if (!newIncome.amount || (!newIncome.investorId && !newIncome.investorPoolId)) {
       alert('Пожалуйста, заполните все обязательные поля');
@@ -273,7 +276,7 @@ const IncomeModal: React.FC<IncomeModalProps> = ({
     }
 
     try {
-      await onSave(e);
+      await onSave(operation.iso);
     } catch (error) {
       console.error('Ошибка при сохранении:', error);
     }
@@ -298,6 +301,7 @@ const IncomeModal: React.FC<IncomeModalProps> = ({
   const sourceLabel =
     newIncome.payoutSource === PayoutSource.Investment ? 'инвестиция' : 'доход';
 
+  const operation = useOperationDate(show, "Дата операции");
   if (!show) return null;
 
   return (
@@ -307,13 +311,14 @@ const IncomeModal: React.FC<IncomeModalProps> = ({
         onClose={onClose}
         onCancel={onClose}
         onSave={handleSave}
-        isSaveDisabled={!newIncome.amount || !selectedEntity || isAmountExceedingBalance}
+        isSaveDisabled={operation.invalid || !newIncome.amount || !selectedEntity || isAmountExceedingBalance}
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', padding: '20px' }}>
+        <OperationFields $padded>
+          {operation.field}
           {/* Поле источника выплаты показываем только после выбора инвестора (не пула) */}
           {isInvestor && (
 
-            <CustomSelect style={{ marginLeft: '10px'}}
+            <CustomSelect
               placeholder="Источник выплаты"
               value={String(newIncome.payoutSource ?? PayoutSource.Income)}
               onChange={(e) =>
@@ -360,7 +365,7 @@ const IncomeModal: React.FC<IncomeModalProps> = ({
             )}
           </div>
 
-          <div style={{ margin: '0 10px', display: 'flex', gap: '8px', alignItems: 'center' }}>
+          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
             <EntitySelectContainer
               mode="create"
               primaryValue={getEntityDisplayName()}
@@ -440,13 +445,14 @@ const IncomeModal: React.FC<IncomeModalProps> = ({
           )}
 
           <CustomInput
-            value={newIncome.comment}
+            type="text"
+              value={newIncome.comment}
             onChange={(e) =>
               setNewIncome({ ...newIncome, comment: e.target.value })
             }
             placeholder="Введите комментарий"
           />
-        </div>
+        </OperationFields>
       </BaseModal>
     </>
   );
