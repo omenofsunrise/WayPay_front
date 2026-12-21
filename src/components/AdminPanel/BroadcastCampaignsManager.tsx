@@ -17,6 +17,7 @@ import CountInfoTitle from "../ui/Text/CountInfoTitle";
 import Tabs from "../ui/fields/Tabs";
 import ToggleSwitch from "../ui/Toggles/ToggleSwitch";
 import useWhatsApp from "../../api/hooks/useWhatsApp";
+import { isWhatsAppChannelConnected } from "../../utils/whatsappChannelStatus";
 
 // ─── Toast ────────────────────────────────────────────────────────────────────
 
@@ -584,14 +585,14 @@ const ChannelDetails = styled.div`
   flex-wrap: wrap;
 `;
 
-const ChannelStatusBadge = styled.span<{ status: string }>`
+const ChannelStatusBadge = styled.span<{ $connected: boolean }>`
   display: inline-block;
   padding: 2px 10px;
   border-radius: 12px;
   font-size: 11px;
   font-weight: 500;
-  background: ${(p) => (p.status === "Connected" ? "#D1FAE5" : "#FEE2E2")};
-  color: ${(p) => (p.status === "Connected" ? "#065F46" : "#991B1B")};
+  background: ${(p) => (p.$connected ? "#D1FAE5" : "#FEE2E2")};
+  color: ${(p) => (p.$connected ? "#065F46" : "#991B1B")};
 `;
 
 const ToggleContainer = styled.div`
@@ -1280,28 +1281,27 @@ const BroadcastCampaignsManager: React.FC<Props> = ({
           {channels.map((channel) => {
             const isActive = channel.adminBroadCast !== false;
             const isToggling = togglingChannelId === channel.id;
+            const isConnected = isWhatsAppChannelConnected(channel.status);
             return (
               <ChannelCard key={channel.id} isActive={isActive}>
                 <ChannelInfo>
                   <ChannelName>{channel.name}</ChannelName>
                   <ChannelDetails>
                     {channel.phone && <span>📱 {channel.phone}</span>}
-                    <ChannelStatusBadge status={channel.status}>
-                      {channel.status === "Connected"
-                        ? "Подключен"
-                        : "Не подключен"}
+                    <ChannelStatusBadge $connected={isConnected}>
+                      {isConnected ? "Подключен" : "Не подключен"}
                     </ChannelStatusBadge>
                   </ChannelDetails>
                 </ChannelInfo>
                 <ToggleContainer
                   title={
-                    channel.status !== "Connected"
+                    !isConnected
                       ? "Канал не подключён к WhatsApp — рассылки недоступны"
                       : undefined
                   }
                 >
                   <ToggleLabel
-                    isActive={isActive && channel.status === "Connected"}
+                    isActive={isActive && isConnected}
                   >
                     {isActive ? "Вкл" : "Выкл"}
                   </ToggleLabel>
@@ -1311,7 +1311,7 @@ const BroadcastCampaignsManager: React.FC<Props> = ({
                     <ToggleSwitch
                       checked={isActive}
                       onChange={() => handleToggleChannel(channel.id, isActive)}
-                      disabled={channel.status !== "Connected"}
+                      disabled={!isConnected}
                     />
                   )}
                 </ToggleContainer>

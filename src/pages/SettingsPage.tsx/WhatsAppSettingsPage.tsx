@@ -14,6 +14,7 @@ import { useEmployee } from "../../api/hooks/useEmployee";
 import apiClient from "../../api/client";
 import type { ChannelResponse } from "../../api/types/whatsapp";
 import { QRCodeSVG } from "qrcode.react";
+import { isWhatsAppChannelConnected } from "../../utils/whatsappChannelStatus";
 
 // ─── Animations ───────────────────────────────────────────────────────────────
 
@@ -207,6 +208,19 @@ const WhatsAppSettingsPage: React.FC = () => {
   useEffect(() => {
     loadChannels();
     fetchEmployees({ page: 1, pageSize: 100 }).catch(console.error);
+
+    const refreshChannels = () => {
+      if (document.visibilityState === "visible") {
+        loadChannels();
+      }
+    };
+    const refreshInterval = window.setInterval(refreshChannels, 30_000);
+    window.addEventListener("focus", refreshChannels);
+
+    return () => {
+      window.clearInterval(refreshInterval);
+      window.removeEventListener("focus", refreshChannels);
+    };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const loadChannels = async () => {
@@ -304,7 +318,7 @@ const WhatsAppSettingsPage: React.FC = () => {
       attempts++;
       const result = await getChannels();
       const channel = result?.find((c) => c.id === channelId);
-      if (channel?.status === "Connected") {
+      if (isWhatsAppChannelConnected(channel?.status)) {
         setWhatsAppNumbers(result!);
         clearInterval(interval);
         setCheckingChannelId(null);
@@ -495,7 +509,7 @@ const WhatsAppSettingsPage: React.FC = () => {
     : employeeList;
 
   const connectedCount = whatsAppNumbers.filter(
-    (n) => n.status === "Connected"
+    (n) => isWhatsAppChannelConnected(n.status)
   ).length;
   const activeCount = whatsAppNumbers.filter((n) => isChannelActive(n)).length;
 
@@ -550,7 +564,7 @@ const WhatsAppSettingsPage: React.FC = () => {
             const expired = isSubscriptionExpired(number.activeTill);
             const active = isChannelActive(number);
             const daysLeft = getDaysRemaining(number.activeTill);
-            const isConnected = number.status === "Connected";
+            const isConnected = isWhatsAppChannelConnected(number.status);
             const isBusy =
               isLoggingIn === number.id || isLoggingOut === number.id;
 
