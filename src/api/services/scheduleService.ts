@@ -189,6 +189,11 @@ const normalizePaginatedScheduleResponse = (
     "totalAmount",
     "TotalAmount"
   ),
+  totalOverdueAmount: getNumberValue(
+    data as unknown as Record<string, unknown>,
+    "totalOverdueAmount",
+    "TotalOverdueAmount"
+  ),
   items: normalizeCalendarResponse(data),
 });
 

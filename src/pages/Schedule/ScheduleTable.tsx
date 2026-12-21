@@ -851,6 +851,7 @@ const ScheduleTable = forwardRef<ScheduleTableHandle, ScheduleTableProps>(
   );
 
   const totalAmount = scheduleData?.totalAmount ?? 0;
+  const totalOverdueAmount = scheduleData?.totalOverdueAmount ?? 0;
 
   const totalCount = scheduleData?.totalCount ?? 0;
 
@@ -944,6 +945,10 @@ const ScheduleTable = forwardRef<ScheduleTableHandle, ScheduleTableProps>(
           <SummaryItem>
             Сумма ожидаемых платежей:{" "}
             <b>{formatMoney(totalAmount.toString())}</b>
+          </SummaryItem>
+          <SummaryItem>
+            Сумма просрочки:{" "}
+            <b>{formatMoney(totalOverdueAmount.toString())}</b>
           </SummaryItem>
         </SummaryBlock>
       )}

@@ -34,6 +34,7 @@ export interface ScheduleParams extends PaginationParams {
 export interface SchedulePaginatedResponse
   extends PaginatedResponse<ScheduleDetails> {
   totalAmount: number;
+  totalOverdueAmount: number;
 }
 
 export interface ScheduleCalendarParams {
