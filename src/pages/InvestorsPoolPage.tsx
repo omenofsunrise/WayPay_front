@@ -11,6 +11,7 @@ import { formatDate, formatExactDate } from "../utils/dateFormatter";
 import { formatPhoneHref } from "../utils/phoneUtils";
 import { shouldHideInvestorInvestment } from "../utils/investorUtils";
 import { formatInvestorCash, formatMoney, parseMoney } from "../utils/formatPrice";
+import { formatPercentage } from "../utils/formatPercentage";
 import PhoneLink from "../components/ui/links/PhoneLink";
 import investmentSvg from "../assets/ui/InvestorReport/investment.svg";
 import paymentIncomeSvg from "../assets/ui/InvestorReport/PaymentIncome.svg";
@@ -819,9 +820,7 @@ const InvestorsPoolPage = ({
           ]
         : []),
       createDoubleClickCell(
-        investor.pieInPool !== null && investor.pieInPool !== undefined
-          ? `${investor.pieInPool}%`
-          : "-"
+        formatPercentage(investor.pieInPool)
       ),
       ...(showInvestorFinances
         ? [
@@ -837,9 +836,7 @@ const InvestorsPoolPage = ({
     if (isPoolVex) {
       row.push(
         createDoubleClickCell(
-          investor.currentMonthShare
-            ? investor.currentMonthShare.toString() + '%'
-            : "-"
+          formatPercentage(investor.currentMonthShare)
         )
       );
     }
