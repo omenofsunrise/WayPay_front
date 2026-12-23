@@ -9,9 +9,18 @@ describe("client phone", () => {
 
   it("accepts and normalizes an international phone input", () => {
     expect(formatClientPhoneInput("+43 681 20234522", true)).toBe(
-      "+4368120234522"
+      "+43 681 20234522"
     );
     expect(isValidClientPhone("+4368120234522")).toBe(true);
+  });
+
+  it("formats numbers according to their country code", () => {
+    expect(formatClientPhoneInput("+971501234567", true)).toBe(
+      "+971 50 123 4567"
+    );
+    expect(formatClientPhoneInput("+4915123456789", true)).toBe(
+      "+49 1512 3456789"
+    );
   });
 
   it("rejects incomplete international numbers", () => {

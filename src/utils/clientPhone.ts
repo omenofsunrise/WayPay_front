@@ -1,3 +1,5 @@
+import { formatPhoneNumberIntl } from "react-phone-number-input";
+
 const INTERNATIONAL_PHONE_MIN_DIGITS = 8;
 const INTERNATIONAL_PHONE_MAX_DIGITS = 15;
 
@@ -13,7 +15,8 @@ export const formatClientPhoneInput = (
     trimmedStart.startsWith("+") && !digits.startsWith("7");
 
   if (allowInternational && (isInternational || trimmedStart === "+")) {
-    return `+${digits.slice(0, INTERNATIONAL_PHONE_MAX_DIGITS)}`;
+    const international = `+${digits.slice(0, INTERNATIONAL_PHONE_MAX_DIGITS)}`;
+    return formatPhoneNumberIntl(international) || international;
   }
 
   const limited = digits.slice(0, 11);

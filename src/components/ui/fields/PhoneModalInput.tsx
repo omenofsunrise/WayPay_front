@@ -33,6 +33,7 @@ const PhoneModalInput: React.FC<PhoneInputProps> = ({
 }) => {
     const [isFocused, setIsFocused] = React.useState(false);
     const inputRef = React.useRef<HTMLInputElement>(null);
+    const displayValue = formatClientPhoneInput(value, allowInternational);
     
     const showCustomPlaceholder = Boolean(customPlaceholder && !value && !isFocused);
 
@@ -73,7 +74,7 @@ const PhoneModalInput: React.FC<PhoneInputProps> = ({
                 ref={inputRef}
                 name={name}
                 type="tel"
-                value={value}
+                value={displayValue}
                 onChange={handleChange}
                 onKeyPress={handleKeyPress}
                 placeholder={showCustomPlaceholder ? '' : placeholder}
