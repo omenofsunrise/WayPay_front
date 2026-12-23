@@ -1283,14 +1283,20 @@ const AdminPanelPage = () => {
     return columns;
   };
 
-  const formatLastActive = (lastActive?: Date) =>
-    new Date(lastActive).toLocaleString("ru-RU", {
+  const formatLastActive = (lastActive?: Date | string | null) => {
+    if (!lastActive) return "Не заходил";
+
+    const parsed = new Date(lastActive);
+    if (Number.isNaN(parsed.getTime())) return "Не заходил";
+
+    return parsed.toLocaleString("ru-RU", {
       year: "numeric",
       month: "2-digit",
       day: "2-digit",
       hour: "2-digit",
       minute: "2-digit",
     });
+  };
 
   const tableData = hasRole("суперадмин")
     ? companies.map((company) => {
