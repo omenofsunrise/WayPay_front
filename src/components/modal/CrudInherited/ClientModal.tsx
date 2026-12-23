@@ -12,6 +12,7 @@ import type { ClientContact, ClientForm } from "../../../api/types/client";
 import Button from "../../ui/Buttons/DarkCyanButton";
 import useClient from "../../../api/hooks/useClient";
 import { formatPhoneHref } from "../../../utils/phoneUtils";
+import { isValidClientPhone } from "../../../utils/clientPhone";
 import PhoneLink from "../../ui/links/PhoneLink";
 import ContactsEditor from "../../ui/ContactsEditor";
 import { useAuth } from "../../../сontext/AuthContext";
@@ -184,10 +185,9 @@ const ClientModal: React.FC<ClientModalProps> = ({
   });
 
   const validatePhone = async (phone: string, initialPhone: string) => {
-    const phoneRegex = /^(\+7|8)\s?\(?\d{3}\)?\s?\d{3}-?\d{2}-?\d{2}$/;
     if (phone === initialData.phone) return "";
 
-    if (!phoneRegex.test(phone.trim())) {
+    if (!isValidClientPhone(phone)) {
       return "Введите корректный телефон";
     }
 
@@ -196,7 +196,7 @@ const ClientModal: React.FC<ClientModalProps> = ({
     }
 
     const cleanPhone = phone.replace(/\D/g, "");
-    if (cleanPhone.length === 11) {
+    if (cleanPhone.length >= 8) {
       try {
         const exists = await checkClientExists(phone);
         if (
@@ -683,9 +683,10 @@ const ClientModal: React.FC<ClientModalProps> = ({
               ) : (
                 <PhoneModalInput
                   name="phone"
-                  placeholder="Телефон"
+                  placeholder="8 (999) 500-50-50 или +43 681 20234522"
                   value={formData.phone}
                   onChange={handleInputChange}
+                  allowInternational
                   disabled={mode === "view"}
                   hasError={touchedFields.phone && validationErrors.phone}
                   errorMessage={
@@ -851,6 +852,7 @@ const ClientModal: React.FC<ClientModalProps> = ({
                     placeholder="WhatsApp"
                     value={formData.secondPhone || ""}
                     onChange={handleInputChange}
+                    allowInternational
                     disabled={mode === "view"}
                   />
                 </InputContainer>

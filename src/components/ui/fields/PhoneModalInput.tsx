@@ -1,5 +1,6 @@
 import React from 'react';
 import styled from 'styled-components';
+import { formatClientPhoneInput } from '../../../utils/clientPhone';
 
 interface PhoneInputProps {
     name: string;
@@ -13,6 +14,7 @@ interface PhoneInputProps {
     hasError?: boolean;
     errorMessage?: string;
     customPlaceholder?: string;
+    allowInternational?: boolean;
 }
 
 const PhoneModalInput: React.FC<PhoneInputProps> = ({ 
@@ -26,41 +28,19 @@ const PhoneModalInput: React.FC<PhoneInputProps> = ({
     tabIndex, 
     disabled = false,
     hasError = false,
-    errorMessage
+    errorMessage,
+    allowInternational = false
 }) => {
     const [isFocused, setIsFocused] = React.useState(false);
     const inputRef = React.useRef<HTMLInputElement>(null);
     
     const showCustomPlaceholder = Boolean(customPlaceholder && !value && !isFocused);
 
-    const formatPhoneNumber = (inputValue: string): string => {
-        const cleaned = inputValue.replace(/\D/g, '');
-        
-        const limited = cleaned.slice(0, 11);
-        
-        let formattedValue = '';
-        
-        if (limited.length > 0) {
-            formattedValue += '8';
-        }
-        if (limited.length > 1) {
-            formattedValue += ` (${limited.slice(1, 4)}`;
-        }
-        if (limited.length > 4) {
-            formattedValue += `) ${limited.slice(4, 7)}`;
-        }
-        if (limited.length > 7) {
-            formattedValue += `-${limited.slice(7, 9)}`;
-        }
-        if (limited.length > 9) {
-            formattedValue += `-${limited.slice(9, 11)}`;
-        }
-        
-        return formattedValue;
-    };
-
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>): void => {
-        const formattedValue = formatPhoneNumber(e.target.value);
+        const formattedValue = formatClientPhoneInput(
+            e.target.value,
+            allowInternational
+        );
         
         const syntheticEvent = {
             ...e,
@@ -97,7 +77,7 @@ const PhoneModalInput: React.FC<PhoneInputProps> = ({
                 onChange={handleChange}
                 onKeyPress={handleKeyPress}
                 placeholder={showCustomPlaceholder ? '' : placeholder}
-                maxLength={18}
+                maxLength={24}
                 tabIndex={tabIndex}
                 disabled={disabled}
                 hasError={hasError}

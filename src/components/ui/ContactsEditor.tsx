@@ -75,14 +75,15 @@ const ContactsEditor: React.FC<ContactsEditorProps> = ({
       case "Telegram":
         return "@username";
       default:
-        return "+7...";
+        return "8 (999) 500-50-50 или +43 681 20234522";
     }
   };
 
   const cleanValueForSubmit = (value: string, type: ContactType): string => {
     const trimmed = value.trim();
     if (isPhoneType(type)) {
-      return trimmed.replace(/\D/g, "");
+      const digits = trimmed.replace(/\D/g, "");
+      return trimmed.startsWith("+") ? `+${digits}` : digits;
     }
     return trimmed;
   };
@@ -201,6 +202,7 @@ const ContactsEditor: React.FC<ContactsEditorProps> = ({
                   value={editingValue}
                   onChange={(e) => setEditingValue(e.target.value)}
                   placeholder={placeholderForType(contact.type)}
+                  allowInternational
                 />
               );
             }
@@ -332,6 +334,7 @@ const ContactsEditor: React.FC<ContactsEditorProps> = ({
                       value={newValue}
                       onChange={(e) => setNewValue(e.target.value)}
                       placeholder={placeholderForType(newType)}
+                      allowInternational
                     />
                   ) : (
                     <CustomInput
