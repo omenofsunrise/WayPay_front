@@ -683,7 +683,7 @@ const ClientModal: React.FC<ClientModalProps> = ({
               ) : (
                 <PhoneModalInput
                   name="phone"
-                  placeholder="8 (999) 500-50-50 или +43 681 20234522"
+                  placeholder="8 (999) 500-50-50"
                   value={formData.phone}
                   onChange={handleInputChange}
                   allowInternational

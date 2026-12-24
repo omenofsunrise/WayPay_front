@@ -75,7 +75,7 @@ const ContactsEditor: React.FC<ContactsEditorProps> = ({
       case "Telegram":
         return "@username";
       default:
-        return "8 (999) 500-50-50 или +43 681 20234522";
+        return "8 (999) 500-50-50";
     }
   };
 
