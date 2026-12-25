@@ -1,3 +1,4 @@
+import { hidesInvestorSection } from "./utils/investorUtils";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { useCallback, useEffect, useRef, useState } from "react";
 import AuthPage from "./pages/AuthPage";
@@ -87,6 +88,7 @@ const InvestorsRoute = () => {
   const { authInfo, isLoading } = useAuth();
 
   if (isLoading || !authInfo) return <AppLoader />;
+  if (hidesInvestorSection(authInfo.employee.companyId)) return <Navigate to="/credits" replace />;
   return authInfo.employee.poolV2 ? (
     <Navigate to="/investors-v2" replace />
   ) : (
@@ -98,6 +100,7 @@ const InvestorsV2Route = () => {
   const { authInfo, isLoading } = useAuth();
 
   if (isLoading || !authInfo) return <AppLoader />;
+  if (hidesInvestorSection(authInfo.employee.companyId)) return <Navigate to="/credits" replace />;
   return authInfo.employee.poolV2 ? (
     <InvestorsV2Page />
   ) : (
@@ -109,6 +112,7 @@ const InvestorsPoolRoute = () => {
   const { authInfo, isLoading } = useAuth();
 
   if (isLoading || !authInfo) return <AppLoader />;
+  if (hidesInvestorSection(authInfo.employee.companyId)) return <Navigate to="/credits" replace />;
   return authInfo.employee.poolV2 ? (
     <Navigate to="/investors-v2" replace />
   ) : (
@@ -653,7 +657,9 @@ function App() {
                     path="investors-report"
                     element={
                       <MainLayout>
-                        <InvestorReportPage />
+                        {hidesInvestorSection(authInfo?.employee?.companyId)
+                          ? <Navigate to="/credits" replace />
+                          : <InvestorReportPage />}
                       </MainLayout>
                     }
                   />

@@ -1,3 +1,4 @@
+import { hidesInvestorSection } from "../../../utils/investorUtils";
 import styled from "styled-components";
 import arrow from "../../../assets/ui/arrow.svg";
 import logo from "../../../assets/logos/vectorLogo.svg";
@@ -156,6 +157,8 @@ const SideMenu = () => {
   };
 
   const employee = authInfo?.employee;
+  const showInvestors = !hidesInvestorSection(employee?.companyId) &&
+    (hasRole("админ") || hasRole("директор") || hasRole("суперадмин"));
   const isPoolV2 = Boolean(employee?.poolV2);
   const licenceDate = commonInfo?.licenceDate ?? new Date();
   const currentDate = formatDate(licenceDate);
@@ -187,14 +190,9 @@ const SideMenu = () => {
       hasRole("суперадмин") ||
       hasPermission("MANAGE_ACCOUNTING", true),
     "payments-journal": () => true,
-    investors: () =>
-      hasRole("админ") || hasRole("директор") || hasRole("суперадмин"),
-    "investors-pool": () =>
-      !isPoolV2 &&
-      (hasRole("админ") || hasRole("директор") || hasRole("суперадмин")),
-    "investors-report": () =>
-      !isPoolV2 &&
-      (hasRole("админ") || hasRole("директор") || hasRole("суперадмин")),
+    investors: () => showInvestors,
+    "investors-pool": () => showInvestors && !isPoolV2,
+    "investors-report": () => showInvestors && !isPoolV2,
     "black-catalog": () => true,
     "mobile-apps": () => true,
     finance: () => hasPermission("MANAGE_ACCOUNTING", true),
@@ -754,9 +752,7 @@ const SideMenu = () => {
             )}
           </DraggableRow>
 
-          {(hasRole("админ") ||
-            hasRole("директор") ||
-            hasRole("суперадмин")) && (
+          {showInvestors && (
             <DraggableRow {...dragProps("investors")}>
               {isPoolV2 ? (
                 <MenuItem

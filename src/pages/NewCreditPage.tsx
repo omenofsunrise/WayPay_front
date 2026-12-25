@@ -37,6 +37,9 @@ import ObjectTypeSelect from "../components/ui/fields/ObjectTypeSelect";
 import { formatMoney } from "../utils/formatPrice";
 import DateModalInput from "../components/ui/fields/DateModalInput";
 import CustomCalendar from "../components/ui/fields/CustomCalendar";
+import useInvestorPool from "../api/hooks/useInvestorPool";
+import { getOnlyPool, hidesInvestorSection } from "../utils/investorUtils";
+import type { InvestorPool } from "../api/types/investorPool";
 import useInvestor from "../api/hooks/useInvestor";
 import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
 import PersonOutlineIcon from "@mui/icons-material/PersonOutline";
@@ -257,7 +260,11 @@ const NewCreditPage = () => {
   // Какую строку поручителя заменяет выбор в модалке; null — добавить новую.
   const [guarantorSlot, setGuarantorSlot] = useState<number | null>(null);
   const [investor, setInvestor] = useState<Investor | null>(null);
-  const [selectedPool, setSelectedPool] = useState<Investor | null>(null);
+  const [manualPool, setSelectedPool] = useState<Investor | null>(null);
+  const [defaultPool, setDefaultPool] = useState<InvestorPool | null>(null);
+  const [sourceCleared, setSourceCleared] = useState(false);
+  const [draftVersion, setDraftVersion] = useState(0);
+  const { getInvestorPools } = useInvestorPool();
   const [modalType, setModalType] = useState<
     "client" | "guarantorClient" | "investor" | null
   >(null);
@@ -723,7 +730,7 @@ const NewCreditPage = () => {
       client,
       guarantors,
       investor,
-      selectedPool,
+      selectedPool: manualPool,
       products,
       totalSum: productTotal,
       discountBasis,
@@ -758,7 +765,7 @@ const NewCreditPage = () => {
     client,
     guarantors,
     investor,
-    selectedPool,
+    manualPool,
     startPaymentDate,
     products,
     productTotal,
@@ -793,6 +800,9 @@ const NewCreditPage = () => {
   const resetDraft = useCallback(() => {
     localStorage.removeItem(CREDIT_DRAFT_STORAGE_KEY);
     setHasDraft(false);
+    setSourceCleared(false);
+    setDefaultPool(null);
+    setDraftVersion(version => version + 1);
     setContractDate(new Date().toISOString().split("T")[0]);
     setClient(null);
     setGuarantors([]);
@@ -852,6 +862,23 @@ const NewCreditPage = () => {
   }, []);
 
   const requiresInvestmentSource = !inDebt;
+  const shouldLoadPool = hidesInvestorSection(authInfo?.employee?.companyId) &&
+    isDraftLoaded && !isEditMode && !inDebt && !investor && !manualPool && !sourceCleared;
+
+  // Перепроверяем число пулов для каждого нового договора. В черновик
+  // записываем только ручной выбор, чтобы не закреплять старый автоподбор.
+  useEffect(() => {
+    setDefaultPool(null);
+    if (!shouldLoadPool) return;
+
+    let active = true;
+    getInvestorPools({ page: 1, pageSize: 2 }).then(result => {
+      if (active) setDefaultPool(getOnlyPool(result));
+    });
+    return () => { active = false; };
+  }, [shouldLoadPool, getInvestorPools, draftVersion]);
+
+  const selectedPool = manualPool ?? (shouldLoadPool ? defaultPool : null);
 
   const handleCreateOrUpdateCredit = useCallback(async () => {
     if (
@@ -910,7 +937,7 @@ const NewCreditPage = () => {
 
     if (!inDebt) {
       if (selectedPool) {
-        creditData.poolId = selectedPool.poolId || selectedPool.id;
+        creditData.poolId = manualPool?.poolId || selectedPool.id;
       }
 
       if (investor) {
@@ -977,6 +1004,7 @@ const NewCreditPage = () => {
     client,
     contractDate,
     investor,
+    manualPool,
     selectedPool,
     guarantors,
     initialPaymentAmount,
@@ -1295,17 +1323,19 @@ const NewCreditPage = () => {
 
   const getSelectedEntityDisplayName = () => {
     if (investor) return investor.nickname;
-    if (selectedPool) return selectedPool.nickname;
+    if (manualPool) return manualPool.nickname;
+    if (selectedPool) return defaultPool?.name ?? "";
     return "";
   };
 
   const getSelectedEntityPhone = () => {
     if (investor) return investor.phoneNumber;
-    if (selectedPool) return selectedPool.phoneNumber;
+    if (manualPool) return manualPool.phoneNumber;
     return "";
   };
 
   const clearSelectedEntity = () => {
+    setSourceCleared(true);
     setInvestor(null);
     setSelectedPool(null);
   };
