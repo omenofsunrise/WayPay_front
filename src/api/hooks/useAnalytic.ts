@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import analyticService from '../services/analyticService';
 import type { 
   AnalyticParams, 
@@ -32,19 +32,22 @@ const useAnalytic = () => {
     };
   }, []);
 
+  const itemsRequest = useRef(0);
   const getAnalyticItems = useCallback(async (params?: AnalyticParams): Promise<AnalyticResponse | null> => {
+    const request = ++itemsRequest.current;
     setIsLoading(true);
     setError(null);
     try {
       const preparedParams = prepareParams(params);
       const result = await analyticService.getAnalyticItems(preparedParams);
-      setAnalyticData(result);
+      if (request === itemsRequest.current) setAnalyticData(result);
       return result;
     } catch (err) {
+      if (request !== itemsRequest.current) return null;
       setError(err instanceof Error ? err.message : 'Unknown error');
       return null;
     } finally {
-      setIsLoading(false);
+      if (request === itemsRequest.current) setIsLoading(false);
     }
   }, [prepareParams]);
 

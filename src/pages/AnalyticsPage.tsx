@@ -47,7 +47,7 @@ const AnalyticsPage = () => {
   const creditAcceptance = authInfo?.employee.creditAcceptance ?? true;
   const paymentAcceptance = authInfo?.employee.paymentAcceptance ?? true;
 
-  const [period, setPeriod] = useState<PredefinedPeriod>("ThisMonth");
+  const [period, setPeriod] = useState<AnalyticParams>({ predefinedPeriod: "ThisMonth" });
   const {
     analyticData,
     isLoading,
@@ -70,10 +70,10 @@ const AnalyticsPage = () => {
   const currentYear = useMemo(() => new Date().getFullYear(), []);
 
   useEffect(() => {
-    getAnalyticItems({ predefinedPeriod: period });
-    getSellInfo({ predefinedPeriod: period });
-    getInvestmentDynamic({ predefinedPeriod: period });
-    getDebtDynamic({ predefinedPeriod: period });
+    getAnalyticItems(period);
+    getSellInfo(period);
+    getInvestmentDynamic(period);
+    getDebtDynamic(period);
   }, [
     period,
     getAnalyticItems,
@@ -213,25 +213,16 @@ const AnalyticsPage = () => {
     startDate?: string,
     endDate?: string
   ) => {
-    let params: AnalyticParams = {
-      predefinedPeriod: period as PredefinedPeriod,
-    };
-
-    if (period === "Custom" && startDate && endDate) {
-      params = {
-        ...params,
+    if (period === "Custom") {
+      if (!startDate || !endDate) return;
+      setPeriod({
+        predefinedPeriod: "Custom",
         start: new Date(startDate),
         end: new Date(endDate),
-      };
-      setPeriod("Custom");
+      });
     } else {
-      setPeriod(period as PredefinedPeriod);
+      setPeriod({ predefinedPeriod: (period || "ThisMonth") as PredefinedPeriod });
     }
-
-    getAnalyticItems(params);
-    getSellInfo(params);
-    getInvestmentDynamic(params);
-    getDebtDynamic(params);
   };
 
   const debtMaxValue = Math.max(
@@ -245,7 +236,7 @@ const AnalyticsPage = () => {
         <CustomTitle>Аналитика</CustomTitle>
       </TitleField>
       <FilterField style={{ margin: "0 0 10px" }}>
-        <PeriodField value={period} onChange={handlePeriodChange} />
+        <PeriodField value={period.predefinedPeriod} onChange={handlePeriodChange} />
       </FilterField>
       <AnalyticsWrapper>
         <AnalyticsContainer>
