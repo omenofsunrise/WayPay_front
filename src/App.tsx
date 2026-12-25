@@ -112,11 +112,11 @@ const InvestorsPoolRoute = () => {
   const { authInfo, isLoading } = useAuth();
 
   if (isLoading || !authInfo) return <AppLoader />;
-  if (hidesInvestorSection(authInfo.employee.companyId)) return <Navigate to="/credits" replace />;
-  return authInfo.employee.poolV2 ? (
+  const { companyId, poolV2, poolVEx } = authInfo.employee;
+  return poolV2 && !hidesInvestorSection(companyId) ? (
     <Navigate to="/investors-v2" replace />
   ) : (
-    <InvestorsPoolPage enableReinvestments={!authInfo.employee.poolVEx}/>
+    <InvestorsPoolPage enableReinvestments={!poolV2 && !poolVEx} />
   );
 };
 

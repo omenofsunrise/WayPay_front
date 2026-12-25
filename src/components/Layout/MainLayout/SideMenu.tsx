@@ -157,8 +157,10 @@ const SideMenu = () => {
   };
 
   const employee = authInfo?.employee;
-  const showInvestors = !hidesInvestorSection(employee?.companyId) &&
-    (hasRole("админ") || hasRole("директор") || hasRole("суперадмин"));
+  const poolsOnly = hidesInvestorSection(employee?.companyId);
+  const canViewPools = hasRole("админ") || hasRole("директор") || hasRole("суперадмин");
+  const showInvestors = canViewPools && !poolsOnly;
+  const investorMenuKey = poolsOnly ? "investors-pool" : "investors";
   const isPoolV2 = Boolean(employee?.poolV2);
   const licenceDate = commonInfo?.licenceDate ?? new Date();
   const currentDate = formatDate(licenceDate);
@@ -191,7 +193,7 @@ const SideMenu = () => {
       hasPermission("MANAGE_ACCOUNTING", true),
     "payments-journal": () => true,
     investors: () => showInvestors,
-    "investors-pool": () => showInvestors && !isPoolV2,
+    "investors-pool": () => canViewPools && (poolsOnly || !isPoolV2),
     "investors-report": () => showInvestors && !isPoolV2,
     "black-catalog": () => true,
     "mobile-apps": () => true,
@@ -752,26 +754,23 @@ const SideMenu = () => {
             )}
           </DraggableRow>
 
-          {showInvestors && (
+          {canViewPools && (
             <DraggableRow {...dragProps("investors")}>
-              {isPoolV2 ? (
+              {poolsOnly || isPoolV2 ? (
                 <MenuItem
-                  onClick={(e) => {
-                    if (collapsed) {
-                      handleCollapsedMenuClick(e, "investors", false);
-                    } else {
-                      handleMenuItemClick("investors", "/investors-v2");
-                    }
-                  }}
+                  onClick={() => handleMenuItemClick(
+                    investorMenuKey,
+                    poolsOnly ? "/investors-pool" : "/investors-v2"
+                  )}
                   $collapsed={collapsed}
-                  $selected={selectedSideMenuItem === "investors"}
+                  $selected={selectedSideMenuItem === investorMenuKey}
                 >
                   <Icon
                     src={investorsIcon}
                     $collapsed={collapsed}
-                    $selected={selectedSideMenuItem === "investors"}
+                    $selected={selectedSideMenuItem === investorMenuKey}
                   />
-                  {!collapsed && <MenuItemText>Инвесторы</MenuItemText>}
+                  {!collapsed && <MenuItemText>{getSubItemLabel(investorMenuKey)}</MenuItemText>}
                 </MenuItem>
               ) : (
                 <>
