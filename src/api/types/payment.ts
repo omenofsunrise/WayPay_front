@@ -4,6 +4,7 @@ export interface Payment {
   bankCardDetails: string;
   bankCardId: number;
   paymentFolderId?: number | null;
+  paymentFolderName?: string | null;
   id: number;
   creditId: number;
   paymentAmount: number;

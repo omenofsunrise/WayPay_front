@@ -8,6 +8,7 @@ import React, {
 import styled from "styled-components";
 import HistoryOutlinedIcon from "@mui/icons-material/HistoryOutlined";
 import EntityHistory from "../ui/EntityHistory";
+import { formatPaymentFolder, PAYMENT_FOLDER_DISPLAY_COMPANY_ID } from "../../utils/paymentFolder";
 import { useAuth } from "../../сontext/AuthContext";
 import TitleField from "../ui/Layouts/TitleLayout";
 import CustomTitle from "../ui/Text/CustomTitle";
@@ -362,7 +363,8 @@ const ViewCreditModal: React.FC<ViewCreditModalProps> = ({
     []
   );
   // Журнал доступен только директору и суперадмину, вкладку остальным не рисуем.
-  const { hasRole } = useAuth();
+  const { hasRole, authInfo } = useAuth();
+  const showPaymentFolder = authInfo?.employee.companyId === PAYMENT_FOLDER_DISPLAY_COMPANY_ID;
   const canSeeHistory = hasRole("директор") || hasRole("суперадмин");
 
   const [activeTab, setActiveTab] = useState<CreditTab>(() => {
@@ -1523,6 +1525,7 @@ const ViewCreditModal: React.FC<ViewCreditModalProps> = ({
         payment.type === "cash"
           ? "Наличными"
           : `Картой ${payment.bankCardDetails ?? ""}`,
+        formatPaymentFolder(payment),
         payment.employeeFullName || "",
         payment.accepted ? "Да" : "Нет",
         <div style={{ display: "flex", justifyContent: "center" }}>
@@ -2157,6 +2160,7 @@ const ViewCreditModal: React.FC<ViewCreditModalProps> = ({
                                   { name: "Дата", align: "left" },
                                   { name: "Сумма", align: "right" },
                                   { name: "Тип платежа" },
+                                  { name: "Папка", isHidden: !showPaymentFolder },
                                   { name: "Платёж принял" },
                                   { name: "Подтверждён" },
                                   { name: "Заметка", align: "center" },

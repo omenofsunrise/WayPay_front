@@ -19,6 +19,7 @@ import paymentService from "../api/services/paymentService";
 import type { Payment, PaymentParams, PaymentTab } from "../api/types/payment";
 import { formatDate, parseDateInput } from "../utils/dateFormatter";
 import { formatMoney } from "../utils/formatPrice";
+import { formatPaymentFolder, PAYMENT_FOLDER_DISPLAY_COMPANY_ID } from "../utils/paymentFolder";
 import { useAuth } from "../сontext/AuthContext";
 import InvestorSelect from "../components/ui/fields/InvestorSelect";
 import CustomCalendar from "../components/ui/fields/CustomCalendar";
@@ -76,6 +77,7 @@ const PaymentPage = () => {
   // тогда, когда ему отдельно скрыты финансовые показатели инвесторов.
   const showInvestor =
     hasRole("админ") || denyPermission("FORBID_PAYMENT_INVESTOR");
+  const showPaymentFolder = authInfo?.employee.companyId === PAYMENT_FOLDER_DISPLAY_COMPANY_ID;
   const showEmployee = denyPermission("FORBID_PAYMENT_EMPLOYEE");
   const showPaymentType = denyPermission("FORBID_PAYMENT_TYPE");
   const showPaymentIncome =
@@ -565,6 +567,7 @@ const PaymentPage = () => {
             ? formatDate(payment.paymentDate)
             : "",
           "Тип платежа": formatPaymentType(payment),
+          ...(showPaymentFolder ? { Папка: formatPaymentFolder(payment) } : {}),
           "Платёж принял": payment.employeeFullName || "",
           Подтверждён: payment.accepted ? "Да" : "Нет",
         }),
@@ -583,6 +586,7 @@ const PaymentPage = () => {
       formatMoney(payment.paymentAmount?.toString() || "0"),
       payment.paymentDate ? formatDate(payment.paymentDate) : "",
       formatPaymentType(payment),
+      formatPaymentFolder(payment),
       payment.employeeFullName || "",
       payment.accepted ? "Да" : "Нет",
       payment.investorNickname || "",
@@ -594,6 +598,8 @@ const PaymentPage = () => {
         "",
         "Итого",
         `${formatMoney(paymentsData.totalPayments.toString())}`,
+        "",
+        "",
         "",
         "",
         "",
@@ -649,7 +655,7 @@ const PaymentPage = () => {
   };
 
   const handlePrintPayment = async (rowData: any[]) => {
-    const paymentId = parseInt(rowData[8]);
+    const paymentId = Number(rowData[rowData.length - 1]);
     const payment = paymentsData?.items.find((p) => p.id === paymentId);
 
     if (!payment) {
@@ -1028,6 +1034,7 @@ const PaymentPage = () => {
               { name: "Платёж", isSortable: true, align: "right" },
               { name: "Дата платежа", isSortable: true, align: "right" },
               { name: "Тип платежа", align: "left", isHidden: !showPaymentType },
+              { name: "Папка", align: "left", isHidden: !showPaymentFolder },
               { name: "Платёж принял", align: "left", isHidden: !showEmployee },
               { name: "Подтверждён", align: "center", isHidden: !paymentAcceptance },
               { name: "Инвестор/Пул", align: "left", isHidden: true },
