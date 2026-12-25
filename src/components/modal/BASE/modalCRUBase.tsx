@@ -159,7 +159,7 @@ const BaseModal: React.FC<ModalProps> = ({
 
           <ModalFooter>
             {!hideCanselButton && (
-              <CancelButton onClick={handleCancel}>
+              <CancelButton type="button" onClick={handleCancel}>
                 {cancelButtonText}
               </CancelButton>
             )}
@@ -221,6 +221,7 @@ const ModalContainer = styled.div<{ width: string; maxHeight: string }>`
   }
 
   @media (max-width: 600px) {
+    box-sizing: border-box;
     padding: 16px;
     border-radius: 8px;
     max-height: 95vh;
@@ -314,6 +315,16 @@ const ModalFooter = styled.div`
   align-items: center;
   margin: 10px 30px 20px 30px;
   flex-shrink: 0;
+
+  @media (max-width: 430px) {
+    margin: 8px 0 0;
+    gap: 8px;
+    flex-wrap: wrap;
+
+    > button {
+      flex: 1;
+    }
+  }
 `;
 
 const CancelButton = styled.button`

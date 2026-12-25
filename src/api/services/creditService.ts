@@ -1,8 +1,16 @@
 import apiClient from '../client';
 import type { PaginatedResponse, PaginationParams } from '../types/common';
-import type { Credit, CreditParams, CreateCreditRequest, CreditResponse, CreditDocs, UpdateCreditRequest, SetInvestmentSourceRequest, CreditListResponse, } from '../types/credit';
+import type { CreditDiscountBasis, Credit, CreditParams, CreateCreditRequest, CreditResponse, CreditDocs, UpdateCreditRequest, SetInvestmentSourceRequest, CreditListResponse, } from '../types/credit';
 
 class CreditService {
+  async updateDiscount(id: number, request: {
+    discountBasis: CreditDiscountBasis;
+    discountAmount: number;
+    expectedTotalAmount: number;
+  }): Promise<void> {
+    await apiClient.patch(`/Credit/${id}/discount`, request);
+  }
+
   async getCredits(params?: CreditParams, signal?: AbortSignal): Promise<CreditResponse> {
     const response = await apiClient.get<CreditResponse>('/Credit', { 
       params,

@@ -1,3 +1,4 @@
+import { usePaymentEditor } from "../../components/modal/EditPaymentModal";
 import { useState, useCallback, useEffect } from "react";
 import ExportButton from "../../components/ui/Buttons/ExportButton";
 import CustomInput from "../../components/ui/fields/CustomInput";
@@ -386,7 +387,12 @@ const PaymentIncomePage = () => {
     investor: "Ожидаемая прибыль инвестора",
   }[incomePart];
 
+  const editor = usePaymentEditor(tableData, paymentsData?.items, () => {
+    void loadPayments();
+  });
+
   const tableActions = [
+    editor.action,
     {
       label: "Подтвердить",
       action: handleConfirmPayment,
@@ -416,6 +422,7 @@ const PaymentIncomePage = () => {
 
   return (
     <PageLayout>
+      {editor.modal}
       <PaymentHeader>
         <CustomTitle>Доходы по платежам</CustomTitle>
         {/* <ExportButton 

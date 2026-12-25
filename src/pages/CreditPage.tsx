@@ -32,6 +32,7 @@ import useExport from "../api/hooks/useExport";
 import ExportButton from "../components/ui/Buttons/ExportButton";
 import creditService from "../api/services/creditService";
 import { formatDate } from "../utils/dateFormatter";
+import CreditDiscountModal from "../components/modal/CreditDiscountModal";
 import NewPaymentModal from "../components/modal/NewPaymentModal";
 import type { CreatePaymentRequest } from "../api/types/payment";
 import ViewCreditModal from "../components/modal/ViewCreditModal";
@@ -415,6 +416,7 @@ const CreditPage = () => {
   const rawCredits = isListMode ? accumulatedItems : creditsData?.items ?? [];
   const navigate = useNavigate();
   const [selectedRows, setSelectedRows] = useState<number[]>([]);
+  const [discountCredit, setDiscountCredit] = useState<Credit | null>(null);
   const [selectedCreditForPrint, setSelectedCreditForPrint] =
     useState<Credit | null>(null);
   const [isInvestorSelectModalOpen, setIsInvestorSelectModalOpen] =
@@ -1272,7 +1274,7 @@ const CreditPage = () => {
   useScrollMemory(SCROLL_KEY, isListMode);
   const restoredRef = useRef(false);
 
-  const loadCredits = useCallback(async () => {
+  const loadCredits = useCallback(async (refreshAll = false) => {
     if (!isPageSizeReady) return;
     // Отменяем предыдущий запрос, если он есть
     if (abortControllerRef.current) {
@@ -1290,7 +1292,7 @@ const CreditPage = () => {
     // хранилища. Накопленное надо поднять целиком, иначе человек увидел бы
     // середину списка без всего, что над ней.
     const isRestoring =
-      isListMode && currentPage > 1 && accumulatedItemsRef.current.length === 0;
+      isListMode && currentPage > 1 && (refreshAll || accumulatedItemsRef.current.length === 0);
 
     const params = {
       page: currentPage,
@@ -1972,6 +1974,17 @@ const CreditPage = () => {
         );
       },
       showOnHover: true,
+    },
+    {
+      label: "Добавить скидку",
+      color: "#0D9488",
+      shouldShow: ([, id]: unknown[]) => {
+        const credit = displayedCredits.find((c) => c.id === Number(id));
+        return !!credit?.isActive && !credit.terminated && hasPermission("EDIT_CREDITS", true);
+      },
+      action: ([, id]: unknown[]) => {
+        setDiscountCredit(displayedCredits.find((c) => c.id === Number(id)) ?? null);
+      },
     },
     {
       label: "Редактировать",
@@ -2725,6 +2738,17 @@ const CreditPage = () => {
         currentTabCount={customTabs.length}
       />
 
+      {discountCredit && (
+        <CreditDiscountModal
+          credit={discountCredit}
+          onClose={() => setDiscountCredit(null)}
+          onSaved={() => {
+            setDiscountCredit(null);
+            setSelectedCreditForPrint(null);
+            void loadCredits(true);
+          }}
+        />
+      )}
       <EditObjectTypeModal
         isOpen={isEditTabModalOpen}
         onClose={() => {

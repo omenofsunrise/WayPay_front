@@ -48,6 +48,13 @@ class PaymentService {
     return response.data;
   }
 
+  async updatePayment(
+    id: number,
+    changes: { paymentAmount: number; paymentDate?: string }
+  ): Promise<void> {
+    await apiClient.put(`/Payment/${id}`, changes);
+  }
+
   async confirmPayment(id: number): Promise<void> {
     await apiClient.patch(`/Payment/${id}/confirm`);
   }

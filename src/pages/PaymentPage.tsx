@@ -1,3 +1,4 @@
+import { usePaymentEditor } from "../components/modal/EditPaymentModal";
 import { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import styled from "styled-components";
 import usePersistedState from "../hooks/usePersistedState";
@@ -722,7 +723,13 @@ const PaymentPage = () => {
 
   const tableData = formatPaymentsData(paymentsData?.items);
 
+  const editor = usePaymentEditor(tableData, paymentsData?.items, () => {
+    setSelectedPaymentForPrint(null);
+    void loadPayments();
+  });
+
   const tableActions = [
+    editor.action,
     {
       label: "Подтвердить",
       action: handleConfirmPayment,
@@ -745,7 +752,7 @@ const PaymentPage = () => {
       shouldShow: (rowData: any[]) => {
         const rowIndex = tableData.indexOf(rowData);
         const payment = paymentsData?.items[rowIndex];
-        return payment;
+        return Boolean(payment);
       },
     },
   ];
@@ -791,6 +798,7 @@ const PaymentPage = () => {
 
   return (
     <PageLayout ref={containerRef}>
+      {editor.modal}
       {authInfo?.employee.permissions.includes("MANAGE_ACCOUNTING") && (
         <TitleField>
           <DarkCyanButton

@@ -281,7 +281,7 @@ const CustomInput: React.FC<CustomInputProps> = ({
           props.onBlur?.(e);
         }}
         onChange={handleInputChange}
-        inputMode={inputType === 'number' || inputType === 'doc' || inputType === 'date' || inputType === 'rubles' || inputType === 'percents' || inputType === 'ufloat' ? 'decimal' : 'text'}
+        inputMode={props.inputMode ?? (inputType === 'number' || inputType === 'doc' || inputType === 'date' || inputType === 'rubles' || inputType === 'percents' || inputType === 'ufloat' ? 'decimal' : 'text')}
         maxLength={inputType === 'doc' ? 11 : inputType === 'date' ? 10 : undefined}
         hasError={hasError}
       />
