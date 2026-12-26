@@ -35,7 +35,6 @@ import Checkbox from "../components/ui/CheckBoxes/Checkbox";
 import type { EntityType } from "../api/types/objectType";
 import ObjectTypeSelect from "../components/ui/fields/ObjectTypeSelect";
 import { formatMoney } from "../utils/formatPrice";
-import DateModalInput from "../components/ui/fields/DateModalInput";
 import CustomCalendar from "../components/ui/fields/CustomCalendar";
 import useInvestorPool from "../api/hooks/useInvestorPool";
 import { getOnlyPool, hidesInvestorSection } from "../utils/investorUtils";
@@ -202,6 +201,26 @@ const toDateOnly = (value: Date | string | null | undefined) => {
   return Number.isNaN(date.getTime()) ? null : date.toISOString().slice(0, 10);
 };
 
+const formatLocalDateOnly = (date: Date) => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
+
+const addOneCalendarMonth = (value: string | null) => {
+  if (!value) return null;
+
+  const [year, month, day] = value.split("-").map(Number);
+  if (!year || !month || !day) return null;
+
+  // Создаём первый день следующего месяца и ограничиваем исходный день
+  // последним доступным днём (31 января -> 28/29 февраля).
+  const lastDayOfTargetMonth = new Date(year, month + 1, 0).getDate();
+  const targetDate = new Date(year, month, Math.min(day, lastDayOfTargetMonth));
+  return formatLocalDateOnly(targetDate);
+};
+
 /**
  * Снимок всех редактируемых полей, кроме даты начала выплат. Он позволяет
  * отправить точечный PATCH, только когда пользователь действительно менял
@@ -252,8 +271,8 @@ const NewCreditPage = () => {
   const { id } = useParams<{ id: string }>();
   const isEditMode = Boolean(id);
   const location = useLocation();
-  const [contractDate, setContractDate] = useState<string | null>(
-    new Date().toISOString().split("T")[0]
+  const [contractDate, setContractDate] = useState<string | null>(() =>
+    formatLocalDateOnly(new Date())
   );
   const [client, setClient] = useState<Client | null>(null);
   const [guarantors, setGuarantors] = useState<GuarantorItem[]>([]);
@@ -291,7 +310,9 @@ const NewCreditPage = () => {
   const [turnOfRounding, setTurnOfRounding] = useState<boolean>(false);
   const [debtComment, setDebtComment] = useState<string>("");
   const [paymentDue, setPaymentDue] = useState<string>("1");
-  const [startPaymentDate, setStartPaymentDate] = useState<string | null>(null);
+  const [startPaymentDate, setStartPaymentDate] = useState<string | null>(() =>
+    addOneCalendarMonth(formatLocalDateOnly(new Date()))
+  );
   const {
     getPreview,
     previewData,
@@ -670,8 +691,9 @@ const NewCreditPage = () => {
         });
       }
 
-      const today = new Date().toISOString().split("T")[0];
+      const today = formatLocalDateOnly(new Date());
       setContractDate(today);
+      setStartPaymentDate(addOneCalendarMonth(today));
 
       if (
         creditApplicationData.productName &&
@@ -797,13 +819,24 @@ const NewCreditPage = () => {
     return parseInt(formatted.replace(/[^\d]/g, "")) || 0;
   }, []);
 
+  const handleContractDateChange = useCallback(
+    (date: string | null) => {
+      setContractDate(date);
+      if (!isEditMode) {
+        setStartPaymentDate(addOneCalendarMonth(date));
+      }
+    },
+    [isEditMode]
+  );
+
   const resetDraft = useCallback(() => {
     localStorage.removeItem(CREDIT_DRAFT_STORAGE_KEY);
     setHasDraft(false);
     setSourceCleared(false);
     setDefaultPool(null);
     setDraftVersion(version => version + 1);
-    setContractDate(new Date().toISOString().split("T")[0]);
+    const today = formatLocalDateOnly(new Date());
+    setContractDate(today);
     setClient(null);
     setGuarantors([]);
     setInvestor(null);
@@ -833,7 +866,7 @@ const NewCreditPage = () => {
     setSelectedObjectType(null);
     setSelectedTabType(null);
     setPaymentSchedule([]);
-    setStartPaymentDate(null);
+    setStartPaymentDate(addOneCalendarMonth(today));
   }, []);
 
   const handleObjectTypeSelect = useCallback(
@@ -1486,8 +1519,8 @@ const NewCreditPage = () => {
                   <CustomCalendar
                     prefix=""
                     value={contractDate || ""}
-                    onChange={(date) => setContractDate(date || null)}
-                    onReset={() => setContractDate(null)}
+                    onChange={(date) => handleContractDateChange(date || null)}
+                    onReset={() => handleContractDateChange(null)}
                   />
                 </DateInputWrapper>
               </CompactField>
@@ -1801,9 +1834,12 @@ const NewCreditPage = () => {
                       min="1"
                       max="60"
                     />
-                    <DateModalInput
-                      onChange={(e) => setStartPaymentDate(e)}
-                      value={startPaymentDate}
+                    <CustomCalendar
+                      prefix=""
+                      placeholder="Выберите дату"
+                      onChange={(date) => setStartPaymentDate(date || null)}
+                      onReset={() => setStartPaymentDate(null)}
+                      value={startPaymentDate || ""}
                     />
                   </InputRow>
                 </InputGroup>
