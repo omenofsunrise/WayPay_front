@@ -431,6 +431,9 @@ const EmployeePage = ({ onViewEmployee }: EmployeePageProps) => {
   const hasAccountingPermission = (employee: Employee): boolean =>
     employee.permissions?.some((p) => p.code === "MANAGE_ACCOUNTING") || false;
 
+  const hasCollectionPermission = (employee: Employee): boolean =>
+    employee.permissions?.some((p) => p.code === "COLLECTION_OPERATOR") || false;
+
   const canSeeInvestorFinances = (employee: Employee): boolean =>
     !employee.permissions?.some(
       (p) => p.code === "FORBID_INVESTOR_FINANCES"
@@ -464,6 +467,25 @@ const EmployeePage = ({ onViewEmployee }: EmployeePageProps) => {
       } catch {
         addToast("error", "Не удалось изменить доступ к финансам инвесторов");
         await loadEmployees();
+      }
+    },
+    [togglePermission, loadEmployees]
+  );
+
+  const handleToggleCollection = useCallback(
+    async (employee: Employee) => {
+      if (!employee.id || !canEditAccounting(employee)) {
+        addToast("error", "Только директор может назначать операторов взыскателей");
+        return;
+      }
+      try {
+        await togglePermission(employee.id, "COLLECTION_OPERATOR");
+        addToast("success", hasCollectionPermission(employee)
+          ? `Право оператора взыскателей снято с ${employee.fullName}`
+          : `Право оператора взыскателей назначено ${employee.fullName}`);
+        await loadEmployees();
+      } catch {
+        addToast("error", "Не удалось изменить право оператора взыскателей");
       }
     },
     [togglePermission, loadEmployees]
@@ -910,6 +932,18 @@ const EmployeePage = ({ onViewEmployee }: EmployeePageProps) => {
     <CenteredCell>
       {employee.role !== "суперадмин" && canEditAccounting(employee) ? (
         <Checkbox
+          checked={hasCollectionPermission(employee)}
+          onChange={() => handleToggleCollection(employee)}
+        />
+      ) : employee.role === "суперадмин" ? (
+        <MutedText>—</MutedText>
+      ) : (
+        <MutedText>{hasCollectionPermission(employee) ? "✓" : "—"}</MutedText>
+      )}
+    </CenteredCell>,
+    <CenteredCell>
+      {employee.role !== "суперадмин" && canEditAccounting(employee) ? (
+        <Checkbox
           checked={canSeeInvestorFinances(employee)}
           onChange={() => handleToggleInvestorFinances(employee)}
         />
@@ -1011,6 +1045,7 @@ const EmployeePage = ({ onViewEmployee }: EmployeePageProps) => {
               { name: "Телефон", align: "left" },
               { name: "Адрес", align: "left" },
               { name: "Бухгалтерия", align: "center" },
+              { name: "Оператор взыскателей", align: "center" },
               { name: "Финансы инвесторов", align: "center" },
             ]}
             data={tableData}

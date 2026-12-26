@@ -45,6 +45,10 @@ const menuItemsMap: Record<
     mainItem: "contracts",
     subItems: { "/credit-control": "contracts-control" },
   },
+  "/collections": {
+    mainItem: "contracts",
+    subItems: { "/collections": "collections" },
+  },
   "/clients": { mainItem: "clients", subItems: { "/clients": "clients" } },
   "/blacklist": {
     mainItem: "clients",
@@ -177,6 +181,9 @@ const SideMenu = () => {
     contracts: () => true,
     "contracts-control": () =>
       hasRole("админ") || hasRole("директор") || hasRole("суперадмин"),
+    collections: () =>
+      hasPermission("COLLECTION_OPERATOR", true) ||
+      hasRole("директор") || hasRole("суперадмин"),
     clients: () => true,
     blacklist: () => true,
     // 'credit-application': () => denyPermission('FORBID_CREDIT_APPLICATIONS'),
@@ -598,6 +605,16 @@ const SideMenu = () => {
                     $selected={selectedSideMenuItem === "contracts-control"}
                   >
                     Контроль договоров
+                  </SubMenuItem>
+                )}
+                {(hasPermission("COLLECTION_OPERATOR", true) ||
+                  hasRole("директор") ||
+                  hasRole("суперадмин")) && (
+                  <SubMenuItem
+                    onClick={() => handleSubMenuItemClick("collections", "/collections")}
+                    $selected={selectedSideMenuItem === "collections"}
+                  >
+                    Взыскания
                   </SubMenuItem>
                 )}
               </SubMenu>

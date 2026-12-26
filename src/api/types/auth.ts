@@ -10,6 +10,7 @@ export type Permission =
   | "FORBID_DELETING_PAYMENTS"
   | "FORBID_CREDIT_APPLICATIONS"
   | "MANAGE_ACCOUNTING"
+  | "COLLECTION_OPERATOR"
   // Скрытие сведений в платежах. Запрещающие: у кого права нет — видит всё.
   | "FORBID_PAYMENT_INVESTOR"
   | "FORBID_PAYMENT_EMPLOYEE"

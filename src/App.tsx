@@ -68,6 +68,7 @@ import BotManagementPage from "./pages/SettingsPage.tsx/BotManagementPage";
 import WhatsAppSendersPage from "./pages/SettingsPage.tsx/WhatsAppSendersPage";
 import ReceptionPage from "./pages/ReceptionPage";
 import PaymentPendingPage from "./pages/PaymentPendingPage";
+import CollectionsPage from "./pages/CollectionsPage";
 
 const INACTIVITY_TIMEOUT = 13 * 60 * 1000;
 const FULL_RELOAD_AFTER_HIDDEN = 60 * 60 * 1000;
@@ -626,6 +627,15 @@ function App() {
                   element={
                     <MainLayout>
                       <CreditControlPage />
+                    </MainLayout>
+                  }
+                />
+
+                <Route
+                  path="collections"
+                  element={
+                    <MainLayout>
+                      <CollectionsPage />
                     </MainLayout>
                   }
                 />
