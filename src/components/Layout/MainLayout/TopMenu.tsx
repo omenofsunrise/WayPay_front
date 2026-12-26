@@ -24,6 +24,7 @@ import useChat from "../../../api/hooks/useChat";
 import NotificationContextMenu from "../../ui/contextMenus/NotificationContextMenu";
 import { useEmployee } from "../../../api/hooks/useEmployee";
 import { useTopMenuActions } from "../../../сontext/TopMenuActionsContext";
+import WorkTimeControl from "./WorkTimeControl";
 
 interface MenuItem {
   id: string;
@@ -65,7 +66,6 @@ const TopMenu = () => {
   } = useContext(SideMenuContext);
   const {
     hasPermission,
-    forbiddenRole,
     hasRole,
     isSuperAdminCompany,
     refresh,
@@ -273,6 +273,10 @@ const TopMenu = () => {
 
         {rightAction && <RightActionSlot>{rightAction}</RightActionSlot>}
 
+        <WorkTimeSlot>
+          <WorkTimeControl />
+        </WorkTimeSlot>
+
         <BellButton ref={bellButtonRef} onClick={handleBellClick}>
           <SettingsIconImg src={BellIcon} alt="Уведомления" />
         </BellButton>
@@ -334,7 +338,7 @@ const TopMenuContainer = styled.div<TopMenuContainerProps>`
   /* Справа резервируем место под кластер кнопок (фильтр/колокол/настройки),
      которые позиционируются абсолютно у правого края, — чтобы пункты меню
      (в т.ч. Todo) к ним не прилипали ни на широких, ни на узких экранах. */
-  padding: 0 150px 0 14px;
+  padding: 0 300px 0 14px;
   box-sizing: border-box;
   display: flex;
   align-items: center;
@@ -474,10 +478,16 @@ const BellButton = styled(SettingsButton)`
 
 const RightActionSlot = styled.div`
   position: absolute;
-  right: 102px;
+  right: 252px;
   top: 10px;
   display: flex;
   align-items: center;
+`;
+
+const WorkTimeSlot = styled.div`
+  position: absolute;
+  right: 102px;
+  top: 10px;
 `;
 
 const CompanyBanner = styled.div<{ $collapsed: boolean }>`

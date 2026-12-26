@@ -34,6 +34,11 @@ import apiClient, {
   PIN_REQUIRED_EVENT,
   type PinRequiredEventDetail,
 } from "./api/client";
+import WorkTimeService, {
+  START_SHIFT_AFTER_PIN_KEY,
+  WORK_TIME_LOCK_EVENT,
+  WORK_TIME_STATUS_CHANGED_EVENT,
+} from "./api/services/workTimeService";
 import PinCodeModal from "./components/modal/PinCodeModal";
 import LicenseOutPage from "./pages/LicenseOutPage";
 import AboutPage from "./pages/AboutPage";
@@ -258,6 +263,16 @@ function App() {
   }, []);
 
   useEffect(() => {
+    const lockAfterShift = () => {
+      sessionStorage.removeItem("lastActivity");
+      setShowPinModal(true);
+    };
+
+    window.addEventListener(WORK_TIME_LOCK_EVENT, lockAfterShift);
+    return () => window.removeEventListener(WORK_TIME_LOCK_EVENT, lockAfterShift);
+  }, []);
+
+  useEffect(() => {
     const handleVisibilityChange = () => {
       if (document.hidden) {
         lastHiddenAtRef.current = Date.now();
@@ -356,7 +371,7 @@ function App() {
   }, [updateAuthStatus]);
 
   const handlePinSuccess = useCallback(
-    (pin?: string) => {
+    async (pin?: string) => {
       setShowPinModal(false);
       updateActivity();
       sessionStorage.setItem("lastActivity", Date.now().toString());
@@ -366,6 +381,18 @@ function App() {
       const triggeredByInterceptor = resolvers.length > 0;
       if (pin) {
         resolvers.forEach((r) => r.resolve(pin));
+      }
+
+      const shouldStartShift =
+        sessionStorage.getItem(START_SHIFT_AFTER_PIN_KEY) === "1";
+      sessionStorage.removeItem(START_SHIFT_AFTER_PIN_KEY);
+      if (shouldStartShift) {
+        try {
+          await WorkTimeService.start();
+          window.dispatchEvent(new Event(WORK_TIME_STATUS_CHANGED_EVENT));
+        } catch (error) {
+          console.error("Не удалось начать рабочую смену после ввода PIN:", error);
+        }
       }
 
       if (needsFullReloadRef.current || triggeredByInterceptor || !authInfo) {

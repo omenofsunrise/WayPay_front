@@ -21,6 +21,7 @@ import CustomTable, {
   type TableAction,
 } from "../../components/ui/tables/CustomTable";
 import { useAuth } from "../../сontext/AuthContext";
+import WorkTimeJournal from "./WorkTimeJournal";
 
 const PAGE_SIZE = 20;
 
@@ -102,7 +103,7 @@ const periodToRange = (period: string): { from: string; to: string } => {
 
 const ActionLogPage = () => {
   const { getPage, getEntities, getById, isLoading, error } = useActionLog();
-  const { authInfo } = useAuth();
+  const { authInfo, hasRole } = useAuth();
   // Журнал можно выключить в данных компании: тогда новые действия не пишутся,
   // а записанное лежит до конца трёхмесячного хранения.
   const loggingEnabled = authInfo?.employee.actionLogEnabled ?? true;
@@ -235,6 +236,8 @@ const ActionLogPage = () => {
 
   return (
     <>
+      {hasRole("директор") && <WorkTimeJournal />}
+
       <ActionLogFilters>
         <PeriodFilterSlot>
           <PeriodField
