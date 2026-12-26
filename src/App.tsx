@@ -69,6 +69,7 @@ import BotManagementPage from "./pages/SettingsPage.tsx/BotManagementPage";
 import WhatsAppSendersPage from "./pages/SettingsPage.tsx/WhatsAppSendersPage";
 import ReceptionPage from "./pages/ReceptionPage";
 import PaymentPendingPage from "./pages/PaymentPendingPage";
+import CollectionsPage from "./pages/CollectionsPage";
 
 const INACTIVITY_TIMEOUT = 13 * 60 * 1000;
 const FULL_RELOAD_AFTER_HIDDEN = 60 * 60 * 1000;
@@ -416,6 +417,15 @@ function App() {
     );
   }
 
+  const collectionRoleName = authInfo?.employee.customRole?.name
+    ?.trim()
+    .toLowerCase();
+  const isCollectionOnlyUser =
+    collectionRoleName?.includes("взыск") === true &&
+    !["админ", "директор", "суперадмин"].includes(
+      authInfo?.employee.role ?? ""
+    );
+
   return (
     <AuthProvider>
       {showPinModal && (
@@ -433,7 +443,25 @@ function App() {
         {!disableNotifications && <NotificationHandler />}
         <TaskCountProvider>
           <ClientFeedbackProvider>
-            {authInfo?.type === "payment_place" ||
+            {isCollectionOnlyUser ? (
+              <Routes>
+                <Route
+                  path="/collections"
+                  element={isAuthenticated ? <CollectionsPage /> : <Navigate to="/auth" replace />}
+                />
+                <Route
+                  path="/auth"
+                  element={
+                    isAuthenticated ? (
+                      <Navigate to="/collections" replace />
+                    ) : (
+                      <AuthPage onLoginSuccess={() => setIsAuthenticated(true)} />
+                    )
+                  }
+                />
+                <Route path="*" element={<Navigate to="/collections" replace />} />
+              </Routes>
+            ) : authInfo?.type === "payment_place" ||
             authStorage.isPaymentPlace() ? (
               <Routes>
                 <Route
@@ -630,6 +658,15 @@ function App() {
                   element={
                     <MainLayout>
                       <CreditControlPage />
+                    </MainLayout>
+                  }
+                />
+
+                <Route
+                  path="collections"
+                  element={
+                    <MainLayout>
+                      <CollectionsPage />
                     </MainLayout>
                   }
                 />

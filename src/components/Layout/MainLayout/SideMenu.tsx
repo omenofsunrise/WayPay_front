@@ -46,6 +46,10 @@ const menuItemsMap: Record<
     mainItem: "contracts",
     subItems: { "/credit-control": "contracts-control" },
   },
+  "/collections": {
+    mainItem: "contracts",
+    subItems: { "/collections": "collections" },
+  },
   "/clients": { mainItem: "clients", subItems: { "/clients": "clients" } },
   "/blacklist": {
     mainItem: "clients",
@@ -181,6 +185,8 @@ const SideMenu = () => {
       hasPermission("MANAGE_ACCOUNTING", true),
     contracts: () => true,
     "contracts-control": () =>
+      hasRole("админ") || hasRole("директор") || hasRole("суперадмин"),
+    collections: () =>
       hasRole("админ") || hasRole("директор") || hasRole("суперадмин"),
     clients: () => true,
     blacklist: () => true,
@@ -542,7 +548,8 @@ const SideMenu = () => {
               $collapsed={collapsed}
               $selected={
                 selectedSideMenuItem === "contracts" ||
-                selectedSideMenuItem === "contracts-control"
+                selectedSideMenuItem === "contracts-control" ||
+                selectedSideMenuItem === "collections"
               }
             >
               <Icon
@@ -550,7 +557,8 @@ const SideMenu = () => {
                 $collapsed={collapsed}
                 $selected={
                   selectedSideMenuItem === "contracts" ||
-                  selectedSideMenuItem === "contracts-control"
+                  selectedSideMenuItem === "contracts-control" ||
+                  selectedSideMenuItem === "collections"
                 }
               />
               {!collapsed && (
@@ -588,17 +596,27 @@ const SideMenu = () => {
                 {(hasRole("админ") ||
                   hasRole("директор") ||
                   hasRole("суперадмин")) && (
-                  <SubMenuItem
-                    onClick={() =>
-                      handleSubMenuItemClick(
-                        "contracts-control",
-                        "/credit-control"
-                      )
-                    }
-                    $selected={selectedSideMenuItem === "contracts-control"}
-                  >
-                    Контроль договоров
-                  </SubMenuItem>
+                  <>
+                    <SubMenuItem
+                      onClick={() =>
+                        handleSubMenuItemClick(
+                          "contracts-control",
+                          "/credit-control"
+                        )
+                      }
+                      $selected={selectedSideMenuItem === "contracts-control"}
+                    >
+                      Контроль договоров
+                    </SubMenuItem>
+                    <SubMenuItem
+                      onClick={() =>
+                        handleSubMenuItemClick("collections", "/collections")
+                      }
+                      $selected={selectedSideMenuItem === "collections"}
+                    >
+                      Взыскания
+                    </SubMenuItem>
+                  </>
                 )}
               </SubMenu>
             )}
