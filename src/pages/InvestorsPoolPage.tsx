@@ -2131,10 +2131,10 @@ const InvestorsPoolPage = ({
                   { name: "Дата договора" },
                   { name: "Клиент", align: "left" },
                   { name: "Телефон", align: "left" },
-                  { name: "Начислено", align: "left" },
-                  { name: "Уплачено", align: "left" },
+                  { name: "Надбавка", align: "left" },
+                  { name: "Оплачено", align: "left" },
                   { name: "Остаток", align: "left" },
-                  { name: "Долг", align: "left" },
+                  { name: "Просрочка", align: "left" },
                   { name: "Отложенный доход", align: "left" },
                 ]}
                 data={creditsTableData}

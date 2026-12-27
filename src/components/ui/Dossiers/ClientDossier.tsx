@@ -1315,10 +1315,10 @@ const ClientDossier: React.FC<ClientDossierProps> = ({
               { name: "№ Договора", isSortable: true },
               { name: "Дата договора", isSortable: true, align: "right" },
               { name: "Срок", isSortable: true, align: "right" },
-              { name: "Начислено", isSortable: true, align: "right" },
-              { name: "Уплачено", isSortable: true, align: "right" },
+              { name: "Надбавка", isSortable: true, align: "right" },
+              { name: "Оплачено", isSortable: true, align: "right" },
               { name: "Остаток", isSortable: true, align: "right" },
-              { name: "Долг", isSortable: true, align: "right" },
+              { name: "Просрочка", isSortable: true, align: "right" },
               { name: "status", isHidden: true },
               { name: "color", isHidden: true } 
             ]} 

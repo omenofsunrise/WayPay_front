@@ -178,10 +178,10 @@ const CreditPrintPage = () => {
                 <Field label="Сумма договора" value={money(credit.totalAmount)} />
                 <Field label="Сумма без наценки" value={money(credit.totalClean)} />
                 <Field label="Первый платёж" value={money(credit.firstPayment)} />
-                <Field label="Начислено" value={money(credit.accured)} />
+                <Field label="Надбавка" value={money(credit.accured)} />
                 <Field label="Оплачено" value={money(credit.payed)} />
                 <Field label="Остаток" value={money(credit.rest)} />
-                <Field label="Долг за месяц" value={money(credit.currentMonthDebt)} />
+                <Field label="Просрочка за месяц" value={money(credit.currentMonthDebt)} />
                 <Field label="Просрочка" value={money(credit.debt)} />
                 <Field label="Тип договора" value={dash(credit.creditTypeName)} />
                 <Field label="Оформил" value={dash(credit.employeeName)} />
