@@ -173,7 +173,7 @@ const SORT_OPTIONS: { key: string | null; label: string }[] = [
   { key: "upcoming", label: "Приближающийся платёж" },
   { key: "amount", label: "Сумма договора" },
   { key: "rest", label: "Остаток" },
-  { key: "payed", label: "Уплачено" },
+  { key: "payed", label: "Оплачено" },
   { key: "date", label: "Дата договора" },
   { key: "client", label: "ФИО клиента" },
 ];
@@ -1671,8 +1671,8 @@ const CreditPage = () => {
             "Первоначальный взнос": formatMoney(
               credit.firstPayment?.toString()
             ),
-            Начислено: formatMoney(credit.totalAmount?.toString() || "0"),
-            Уплачено: formatMoney(credit.payed?.toString() || "0"),
+            Надбавка: formatMoney(credit.totalAmount?.toString() || "0"),
+            Оплачено: formatMoney(credit.payed?.toString() || "0"),
             Остаток: formatMoney(credit.rest?.toString() || "0"),
             Просрочка: formatMoney(credit.debt?.toString() || "0"),
           };
@@ -1794,8 +1794,8 @@ const CreditPage = () => {
             "Первоначальный взнос": formatMoney(
               credit.firstPayment?.toString()
             ),
-            Начислено: formatMoney(credit.totalAmount?.toString() || "0"),
-            Уплачено: formatMoney(credit.payed?.toString() || "0"),
+            Надбавка: formatMoney(credit.totalAmount?.toString() || "0"),
+            Оплачено: formatMoney(credit.payed?.toString() || "0"),
             Остаток: formatMoney(credit.rest?.toString() || "0"),
             Просрочка: formatMoney(credit.debt?.toString() || "0"),
           };
@@ -2537,19 +2537,19 @@ const CreditPage = () => {
               </SummaryValue>
             </SummaryItem>
             <SummaryItem>
-              <SummaryLabel>Аванс</SummaryLabel>
+              <SummaryLabel>Взнос</SummaryLabel>
               <SummaryValue>
                 {formatMoney(creditsData.totalFirstPayment.toString())}
               </SummaryValue>
             </SummaryItem>
             <SummaryItem>
-              <SummaryLabel>Начислено</SummaryLabel>
+              <SummaryLabel>Надбавка</SummaryLabel>
               <SummaryValue>
                 {formatMoney(creditsData.totalAccured.toString())}
               </SummaryValue>
             </SummaryItem>
             <SummaryItem>
-              <SummaryLabel>Уплачено</SummaryLabel>
+              <SummaryLabel>Оплачено</SummaryLabel>
               <SummaryValue>
                 {formatMoney(creditsData.totalPayed.toString())}
               </SummaryValue>
@@ -2561,7 +2561,7 @@ const CreditPage = () => {
               </SummaryValue>
             </SummaryItem>
             <SummaryItem $danger={(creditsData.totalDebt ?? 0) > 0}>
-              <SummaryLabel>Долг</SummaryLabel>
+              <SummaryLabel>Просрочка</SummaryLabel>
               <SummaryValue $danger={(creditsData.totalDebt ?? 0) > 0}>
                 {formatMoney(creditsData.totalDebt.toString())}
               </SummaryValue>

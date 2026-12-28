@@ -941,7 +941,7 @@ const CreditControlPage = () => {
               credit.incomeRubles?.toString() || "0"
             ),
             "Доход в %": `${credit.incomePercents || 0}%`,
-            Начислено: formatMoney(credit.accured?.toString() || "0"),
+            Надбавка: formatMoney(credit.accured?.toString() || "0"),
           };
         },
       });
@@ -1456,7 +1456,7 @@ const CreditControlPage = () => {
               </ControlSummaryValue>
             </ControlSummaryItem>
             <ControlSummaryItem>
-              <ControlSummaryLabel>Аванс</ControlSummaryLabel>
+              <ControlSummaryLabel>Взнос</ControlSummaryLabel>
               <ControlSummaryValue>
                 {formatMoney(creditsData.totalFirstPayment.toString())}
               </ControlSummaryValue>
@@ -1468,7 +1468,7 @@ const CreditControlPage = () => {
               </ControlSummaryValue>
             </ControlSummaryItem>
             <ControlSummaryItem>
-              <ControlSummaryLabel>Начислено</ControlSummaryLabel>
+              <ControlSummaryLabel>Надбавка</ControlSummaryLabel>
               <ControlSummaryValue>
                 {formatMoney(creditsData.totalAccured.toString())}
               </ControlSummaryValue>

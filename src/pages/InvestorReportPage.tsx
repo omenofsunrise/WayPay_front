@@ -1392,12 +1392,12 @@ const InvestorReportPage = () => {
                     { name: "Дата договора", isSortable: true },
                     { name: "Клиент", align: "left" },
                     { name: "Телефон", align: "left" },
-                    { name: "Начислено", isSortable: true, align: "left" },
-                    { name: "Уплачено", align: "left" },
+                    { name: "Надбавка", isSortable: true, align: "left" },
+                    { name: "Оплачено", align: "left" },
                     { name: "Остаток", align: "left" },
-                    { name: "Долг", align: "left" },
-                    { name: "Долг", align: "left", isHidden: true },
-                    { name: "Долг", align: "left", isHidden: true },
+                    { name: "Просрочка", align: "left" },
+                    { name: "Просрочка", align: "left", isHidden: true },
+                    { name: "Просрочка", align: "left", isHidden: true },
                   ]}
                   data={creditsTableData}
                   isLoading={isCreditsLoading}

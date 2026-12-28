@@ -49,11 +49,11 @@ interface CreditCardProps {
 
 const FIELD_LABEL: Record<CreditCardField, string> = {
   totalClean: "Стоимость",
-  firstPayment: "Аванс",
-  accured: "Начислено",
-  payed: "Уплачено",
+  firstPayment: "Взнос",
+  accured: "Надбавка",
+  payed: "Оплачено",
   rest: "Остаток",
-  debt: "Долг",
+  debt: "Просрочка",
   incomePercents: "Доход, %",
   incomeRubles: "Доход, руб",
   employee: "Сотрудник",
