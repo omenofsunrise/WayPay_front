@@ -234,7 +234,7 @@ export default function CollectionsPage() {
           <div className="toolbar">
             <div>
               <Typography.Text copyable={{ text: portal }}>Ссылка для входа взыскателей</Typography.Text>
-              <div className="muted"><a href={portal} target="_blank" rel="noreferrer">Открыть кабинет <ExternalLink size={12}/></a> · Вход по звонку</div>
+              <div className="muted"><a href={portal} target="_blank" rel="noreferrer">Открыть кабинет <ExternalLink size={12}/></a></div>
             </div>
             {addCollectorButton}
           </div>
