@@ -32,13 +32,11 @@ const WhatsAppChat: React.FC<WhatsAppChatProps> = ({
     error,
     messages,
     foundChat,
-    channelStatus,
     sendMessage,
     sendMediaMessage,
     addIncomingMessage,
     findChatByPhone,
     loadChatWithClient,
-    getChannelStatus,
     clearChatData,
     isLoadingMore,
     canLoadMore,
@@ -158,8 +156,6 @@ const WhatsAppChat: React.FC<WhatsAppChatProps> = ({
   const initializeChat = async () => {
     setIsInitializing(true);
     try {
-      await getChannelStatus();
-
       const chat = await findChatByPhone(cleanPhoneNumber);
 
       if (chat?.exists) {
@@ -354,48 +350,11 @@ const WhatsAppChat: React.FC<WhatsAppChatProps> = ({
     }
   };
 
-  const getConnectionStatusText = () => {
-    if (!channelStatus) {
-      return isInitializing
-        ? "WhatsApp • Подключение..."
-        : "WhatsApp • Не подключён";
-    }
-    const detail = channelStatus.name || channelStatus.phoneNumber;
-    if (detail) return `WhatsApp • ${detail}`;
-    return channelStatus?.connected
-      ? "WhatsApp • В сети"
-      : "WhatsApp • Не подключён";
-  };
-
-  const getConnectionStatusColor = () => {
-    return channelStatus?.connected ? "#25D366" : "#FFA500";
-  };
-
-  const isConnected = channelStatus?.status !== "NotSupported";
-  const isNotSupported = channelStatus?.status === "NotSupported";
-
   const showLoading = isInitializing || (isLoading && messages.length === 0);
   const showEmptyState =
-    !showLoading && messages.length === 0 && chatExists && isConnected;
+    !showLoading && messages.length === 0 && chatExists;
   const showNoChatState =
-    !showLoading && !chatExists && !isInitializing && isConnected;
-  const showWhatsAppPromo = !isConnected && !isNotSupported;
-
-  if (isNotSupported) {
-    return (
-      <PromoContainer className={className} style={{ width, height }}>
-        <PromoTitle>WhatsApp не настроен</PromoTitle>
-        <PromoDescription>
-          Для использования чата необходимо подключить и оплатить WhatsApp в
-          настройках
-        </PromoDescription>
-        <PromoButton onClick={() => window.open("/settings/", "_blank")}>
-          Настроить интеграцию
-        </PromoButton>
-      </PromoContainer>
-    );
-  }
-
+    !showLoading && foundChat?.exists === false;
   return (
     <Container className={className} style={{ width, height }}>
       {/* Header */}
@@ -422,8 +381,8 @@ const WhatsAppChat: React.FC<WhatsAppChatProps> = ({
             </Avatar>
             <HeaderText>
               <ClientName>{displayName}</ClientName>
-              <StatusIndicator color={getConnectionStatusColor()}>
-                {getConnectionStatusText()}
+              <StatusIndicator color="#fff">
+                {isInitializing ? "WhatsApp • Загрузка…" : "WhatsApp"}
               </StatusIndicator>
             </HeaderText>
           </HeaderInfo>
@@ -439,23 +398,14 @@ const WhatsAppChat: React.FC<WhatsAppChatProps> = ({
           </LoadingOlderIndicator>
         )}
 
-        {showWhatsAppPromo && (
-          <PromoBanner>
-            <PromoBannerIcon>💬</PromoBannerIcon>
-            <PromoBannerTitle>WhatsApp не подключен</PromoBannerTitle>
-            <PromoBannerText>
-              Подключите WhatsApp Business, чтобы общаться с клиентами прямо из
-              системы.
-            </PromoBannerText>
-            <PromoBannerButton
-              onClick={() => window.open("/settings/integrations", "_blank")}
-            >
-              Подключить WhatsApp
-            </PromoBannerButton>
-          </PromoBanner>
+        {!showLoading && !foundChat && error && (
+          <EmptyState>
+            <EmptySubtext>Не удалось загрузить чат WhatsApp.</EmptySubtext>
+            <button type="button" onClick={initializeChat}>Повторить</button>
+          </EmptyState>
         )}
 
-        {showEmptyState && isConnected && (
+        {showEmptyState && (
           <EmptyState>
             <EmptyIcon>💬</EmptyIcon>
             <EmptyText>Нет сообщений</EmptyText>
@@ -463,7 +413,7 @@ const WhatsAppChat: React.FC<WhatsAppChatProps> = ({
           </EmptyState>
         )}
 
-        {showNoChatState && isConnected && (
+        {showNoChatState && (
           <EmptyState>
             <EmptyIcon>📱</EmptyIcon>
             <EmptyText>Клиент не в WhatsApp</EmptyText>
@@ -476,7 +426,6 @@ const WhatsAppChat: React.FC<WhatsAppChatProps> = ({
         {!showLoading &&
           !showEmptyState &&
           !showNoChatState &&
-          !showWhatsAppPromo &&
           messages.length > 0 && (
             <>
               {Object.entries(groupMessagesByDate()).map(
@@ -504,12 +453,10 @@ const WhatsAppChat: React.FC<WhatsAppChatProps> = ({
           )}
       </MessagesArea>
 
-      {/* Input Area - показываем только если WhatsApp подключен */}
-      {isConnected ? (
         <InputArea>
           <AttachmentButton
             onClick={() => setShowAttachmentMenu(!showAttachmentMenu)}
-            disabled={!isConnected || isLoading}
+            disabled={!chatExists || isLoading}
           >
             <svg
               width="24"
@@ -562,15 +509,13 @@ const WhatsAppChat: React.FC<WhatsAppChatProps> = ({
             onKeyPress={handleKeyPress}
             onPaste={handlePaste}
             placeholder={
-              !isConnected
-                ? "Подключите WhatsApp для отправки сообщений"
-                : !chatExists
+              !chatExists
                 ? "Номер не в WhatsApp"
                 : isUploading
                 ? "Отправка файла..."
                 : "Введите сообщение..."
             }
-            disabled={!isConnected || isLoading || isUploading || !chatExists}
+            disabled={isLoading || isUploading || !chatExists}
           />
 
           <input
@@ -586,7 +531,6 @@ const WhatsAppChat: React.FC<WhatsAppChatProps> = ({
               onClick={handleSendMessage}
               disabled={
                 (!newMessage.trim() && !isUploading) ||
-                !isConnected ||
                 isLoading ||
                 isUploading
               }
@@ -606,7 +550,7 @@ const WhatsAppChat: React.FC<WhatsAppChatProps> = ({
               )}
             </SendButton>
           ) : (
-            <VoiceButton disabled={!isConnected || isLoading}>
+            <VoiceButton disabled={!chatExists || isLoading}>
               <svg
                 width="20"
                 height="20"
@@ -622,155 +566,10 @@ const WhatsAppChat: React.FC<WhatsAppChatProps> = ({
             </VoiceButton>
           )}
         </InputArea>
-      ) : (
-        <PromoFooter>
-          <PromoFooterText>
-            💬 Для отправки сообщений подключите WhatsApp
-          </PromoFooterText>
-          <PromoFooterButton
-            onClick={() => window.open("/settings/integrations", "_blank")}
-          >
-            Подключить
-          </PromoFooterButton>
-        </PromoFooter>
-      )}
     </Container>
   );
 };
 
-// Дополнительные стили для промо-блоков
-const PromoContainer = styled.div`
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  background-color: #f5f5f5;
-  border-radius: 12px;
-  padding: 32px;
-  text-align: center;
-  gap: 16px;
-  box-sizing: border-box;
-  max-width: 100%;
-`;
-
-const PromoIcon = styled.div`
-  font-size: 64px;
-`;
-
-const PromoTitle = styled.h3`
-  margin: 0;
-  color: #333;
-  font-size: 18px;
-  font-weight: 600;
-`;
-
-const PromoDescription = styled.p`
-  margin: 0;
-  color: #666;
-  font-size: 14px;
-  line-height: 1.5;
-  max-width: 100%;
-  overflow-wrap: break-word;
-`;
-
-const PromoButton = styled.button`
-  background-color: #075e54;
-  color: white;
-  border: none;
-  border-radius: 24px;
-  padding: 10px 24px;
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background-color 0.2s;
-
-  &:hover {
-    background-color: #128c7e;
-  }
-`;
-
-const PromoBanner = styled.div`
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  padding: 40px 24px;
-  background: linear-gradient(135deg, #075e54 0%, #128c7e 100%);
-  border-radius: 16px;
-  margin: 16px;
-  color: white;
-  gap: 12px;
-`;
-
-const PromoBannerIcon = styled.div`
-  font-size: 48px;
-`;
-
-const PromoBannerTitle = styled.h4`
-  margin: 0;
-  font-size: 18px;
-  font-weight: 600;
-`;
-
-const PromoBannerText = styled.p`
-  margin: 0;
-  font-size: 14px;
-  opacity: 0.9;
-  max-width: 280px;
-`;
-
-const PromoBannerButton = styled.button`
-  background-color: white;
-  color: #075e54;
-  border: none;
-  border-radius: 24px;
-  padding: 8px 20px;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  margin-top: 8px;
-  transition: transform 0.2s;
-
-  &:hover {
-    transform: scale(1.02);
-  }
-`;
-
-const PromoFooter = styled.div`
-  padding: 12px 16px;
-  background-color: #f0f0f0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  border-top: 1px solid #ddd;
-  flex-shrink: 0;
-`;
-
-const PromoFooterText = styled.span`
-  font-size: 13px;
-  color: #666;
-  flex: 1;
-`;
-
-const PromoFooterButton = styled.button`
-  background-color: #075e54;
-  color: white;
-  border: none;
-  border-radius: 20px;
-  padding: 8px 16px;
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-  white-space: nowrap;
-
-  &:hover {
-    background-color: #128c7e;
-  }
-`;
-
-// Остальные стили без изменений
 const Container = styled.div`
   display: flex;
   flex-direction: column;

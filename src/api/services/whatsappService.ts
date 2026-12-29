@@ -5,7 +5,6 @@ import type {
   MarkAsReadRequest,
   DeleteMessageRequest,
   QRResponse,
-  ChannelStatusResponse,
   FindChatByPhoneRequest,
   FindChatByPhoneResponse,
   GetChatWithClientRequest,
@@ -97,13 +96,6 @@ class WhatsAppService {
     const response = await apiClient.get<QRResponse>("/WhatsApp/qr", {
       params: { channelId },
     });
-    return response.data;
-  }
-
-  async getChannelStatus(): Promise<ChannelStatusResponse> {
-    const response = await apiClient.get<ChannelStatusResponse>(
-      "/WhatsApp/status"
-    );
     return response.data;
   }
 

@@ -1,6 +1,5 @@
 import { useState, useCallback, useRef } from "react";
 import type {
-  ChannelStatusResponse,
   DeleteMessageRequest,
   MarkAsReadRequest,
   QRResponse,
@@ -27,9 +26,6 @@ const useWhatsApp = () => {
     null
   );
   const [qrData, setQrData] = useState<QRResponse | null>(null);
-  const [channelStatus, setChannelStatus] =
-    useState<ChannelStatusResponse | null>(null);
-
   const [foundChat, setFoundChat] = useState<FindChatByPhoneResponse | null>(
     null
   );
@@ -64,7 +60,7 @@ const useWhatsApp = () => {
       const incoming: ChatMessage = {
         id: `ws_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`,
         from: fromPhone,
-        to: channelStatus?.phoneNumber || "",
+        to: selectedChannel?.phone || "",
         chatId: "",
         chatName: "",
         fromName: "",
@@ -90,7 +86,7 @@ const useWhatsApp = () => {
         return [...prev, incoming];
       });
     },
-    [channelStatus]
+    [selectedChannel]
   );
 
   const getChannels = useCallback(async (): Promise<
@@ -198,7 +194,7 @@ const useWhatsApp = () => {
         .substr(2, 9)}`;
       const optimisticMessage: ChatMessage = {
         id: tempId,
-        from: channelStatus?.phoneNumber || "currentUser",
+        from: selectedChannel?.phone || "currentUser",
         to: request.to,
         chatId: foundChat?.chatId || "",
         chatName: foundChat?.clientName || request.to,
@@ -277,7 +273,7 @@ const useWhatsApp = () => {
         setIsLoading(false);
       }
     },
-    [channelStatus, foundChat, addOptimisticMessage]
+    [selectedChannel, foundChat, addOptimisticMessage]
   );
 
   const sendMediaMessage = useCallback(
@@ -298,7 +294,7 @@ const useWhatsApp = () => {
 
       const optimisticMessage: ChatMessage = {
         id: tempId,
-        from: channelStatus?.phoneNumber || "currentUser",
+        from: selectedChannel?.phone || "currentUser",
         to: to,
         chatId: foundChat?.chatId || "",
         chatName: foundChat?.clientName || to,
@@ -462,7 +458,7 @@ const useWhatsApp = () => {
         setIsLoading(false);
       }
     },
-    [channelStatus, foundChat, addOptimisticMessage]
+    [selectedChannel, foundChat, addOptimisticMessage]
   );
 
   const getMediaDisplayText = (mediaKind: string, fileName: string): string => {
@@ -550,22 +546,6 @@ const useWhatsApp = () => {
     },
     [selectedChannel]
   );
-
-  const getChannelStatus =
-    useCallback(async (): Promise<ChannelStatusResponse | null> => {
-      setIsLoading(true);
-      setError(null);
-      try {
-        const result = await whatsappService.getChannelStatus();
-        setChannelStatus(result);
-        return result;
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Unknown error");
-        return null;
-      } finally {
-        setIsLoading(false);
-      }
-    }, []);
 
   const findChatByPhone = useCallback(
     async (clientPhone: string): Promise<FindChatByPhoneResponse | null> => {
@@ -685,8 +665,6 @@ const useWhatsApp = () => {
           setSelectedChannel(channel);
         }
 
-        await getChannelStatus();
-
         return true;
       } catch (err) {
         setError(err instanceof Error ? err.message : "Unknown error");
@@ -695,7 +673,7 @@ const useWhatsApp = () => {
         setIsLoading(false);
       }
     },
-    [channels, getChannelStatus]
+    [channels]
   );
 
   const createBot = useCallback(
@@ -914,7 +892,6 @@ const useWhatsApp = () => {
   const clearResults = useCallback(() => {
     setSendResult(null);
     setQrData(null);
-    setChannelStatus(null);
     clearChatData();
   }, [clearChatData]);
 
@@ -924,7 +901,6 @@ const useWhatsApp = () => {
     error,
     sendResult,
     qrData,
-    channelStatus,
     foundChat,
     chatHistory,
     messages,
@@ -939,7 +915,6 @@ const useWhatsApp = () => {
     markAsRead,
     deleteMessage,
     getQR,
-    getChannelStatus,
     findChatByPhone,
     loadChatWithClient,
     loadOlderMessages,

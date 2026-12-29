@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
+import { QRCodeSVG } from 'qrcode.react';
 import useWhatsApp from '../api/hooks/useWhatsApp';
 
 interface QRCodeAuthProps {
@@ -14,39 +15,27 @@ const QRCodeAuth: React.FC<QRCodeAuthProps> = ({
   onError,
   pollingInterval = 3000
 }) => {
-  const {
-    isLoading,
-    error,
-    qrData,
-    channelStatus,
-    getQR,
-    getChannelStatus,
-    clearResults
-  } = useWhatsApp();
+  const { error, qrData, getQR } = useWhatsApp();
+  const [retry, setRetry] = useState(0);
+  const onConnected = React.useRef(onSuccess);
+  useEffect(() => { onConnected.current = onSuccess; }, [onSuccess]);
 
-  const [pollingActive, setPollingActive] = useState(true);
-  const [countdown, setCountdown] = useState<number>(0);
-
-  const fetchQR = useCallback(async () => {
+  useEffect(() => {
     if (!userId) return;
-    const result = await getQR(userId);
-    if (result?.qrCode && result.expiresAt) {
-      const expiresIn = Math.max(0, Math.floor(
-        (new Date(result.expiresAt).getTime() - Date.now()) / 1000
-      ));
-      setCountdown(expiresIn);
-    }
-  }, [userId, getQR]);
-
-  // Проверка статуса подключения
-  const checkStatus = useCallback(async () => {
-    const status = await getChannelStatus();
-    
-    if (status?.isConnected && status.status === 'connected') {
-      setPollingActive(false);
-      onSuccess?.();
-    }
-  }, [getChannelStatus, onSuccess]);
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    const poll = async () => {
+      const result = await getQR(userId);
+      if (!active || !result) return;
+      if (result.status?.toLowerCase() === 'connected') {
+        onConnected.current?.();
+        return;
+      }
+      timer = setTimeout(poll, pollingInterval);
+    };
+    void poll();
+    return () => { active = false; clearTimeout(timer); };
+  }, [getQR, userId, pollingInterval, retry]);
 
   // Обработка ошибок
   useEffect(() => {
@@ -55,74 +44,10 @@ const QRCodeAuth: React.FC<QRCodeAuthProps> = ({
     }
   }, [error, onError]);
 
-  // Загрузка QR при монтировании
-  useEffect(() => {
-    fetchQR();
-    
-    return () => {
-      clearResults();
-    };
-  }, [fetchQR, clearResults]);
-
-  // Периодическая проверка статуса
-  useEffect(() => {
-    if (!pollingActive) return;
-
-    const interval = setInterval(() => {
-      checkStatus();
-    }, pollingInterval);
-
-    return () => clearInterval(interval);
-  }, [pollingActive, checkStatus, pollingInterval]);
-
-  // Таймер обратного отсчета для QR
-  useEffect(() => {
-    if (countdown <= 0) return;
-
-    const timer = setInterval(() => {
-      setCountdown(prev => Math.max(0, prev - 1));
-    }, 1000);
-
-    return () => clearInterval(timer);
-  }, [countdown]);
-
-  // Обновление QR при истечении времени
-  useEffect(() => {
-    if (countdown === 0 && qrData) {
-      fetchQR();
-    }
-  }, [countdown, qrData, fetchQR]);
-
-  // Форматирование времени
-  const formatTime = (seconds: number): string => {
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${mins}:${secs.toString().padStart(2, '0')}`;
-  };
-
-  // Рендер статуса подключения
-  const renderStatus = () => {
-    if (!channelStatus) return null;
-
-    const statusConfig = {
-      connected: { text: 'Подключено', className: 'status-connected', icon: '✅' },
-      connecting: { text: 'Подключение...', className: 'status-connecting', icon: '🔄' },
-      scanning: { text: 'Ожидание сканирования...', className: 'status-scanning', icon: '📱' },
-      disconnected: { text: 'Отключено', className: 'status-disconnected', icon: '❌' }
-    };
-
-    const config = statusConfig[channelStatus.status];
-    
-    return (
-      <div className={`qr-status ${config.className}`}>
-        <span className="status-icon">{config.icon}</span>
-        <span className="status-text">{config.text}</span>
-        {channelStatus.deviceName && (
-          <span className="device-name">({channelStatus.deviceName})</span>
-        )}
-      </div>
-    );
-  };
+  const qr = qrData?.qrString;
+  const image = qr?.startsWith('data:image/') ? qr
+    : qr && qr.length > 200 && /^[A-Za-z0-9+/]+={0,2}$/.test(qr)
+      ? 'data:image/png;base64,' + qr : null;
 
   return (
     <div className="qr-auth-container">
@@ -131,48 +56,15 @@ const QRCodeAuth: React.FC<QRCodeAuthProps> = ({
         <p>Отсканируйте QR-код с помощью WhatsApp на вашем телефоне</p>
       </div>
 
-      {renderStatus()}
-
       <div className="qr-code-wrapper">
-        {isLoading && !qrData ? (
-          <div className="qr-loading">
-            <div className="spinner"></div>
-            <p>Загрузка QR-кода...</p>
-          </div>
-        ) : qrData?.qrCode ? (
-          <>
-            <div className="qr-code">
-              <img 
-                src={qrData.qrCode} 
-                alt="WhatsApp QR Code"
-                className="qr-image"
-              />
-            </div>
-            {countdown > 0 && (
-              <div className="qr-timer">
-                <div className="timer-progress">
-                  <div 
-                    className="timer-progress-bar"
-                    style={{ 
-                      width: `${(countdown / 60) * 100}%`,
-                      transition: 'width 1s linear'
-                    }}
-                  />
-                </div>
-                <p className="timer-text">
-                  QR-код действителен: {formatTime(countdown)}
-                </p>
-              </div>
-            )}
-          </>
-        ) : error ? (
+        {error ? (
           <div className="qr-error">
             <p>Ошибка: {error}</p>
-            <button onClick={fetchQR} className="btn-retry">
-              Попробовать снова
-            </button>
+            <button onClick={() => setRetry(n => n + 1)} className="btn-retry">Попробовать снова</button>
           </div>
-        ) : null}
+        ) : qrData?.status?.toLowerCase() === 'connected' ? <p>Подключено</p>
+          : image ? <img src={image} alt="WhatsApp QR Code" className="qr-image" />
+          : qr ? <QRCodeSVG value={qr} size={204} /> : <p>Загрузка QR-кода…</p>}
       </div>
 
       <div className="qr-instructions">
@@ -185,7 +77,7 @@ const QRCodeAuth: React.FC<QRCodeAuthProps> = ({
         </ol>
       </div>
 
-      {channelStatus?.status === 'scanning' && (
+      {qrData?.status === 'scanning' && (
         <div className="qr-waiting">
           <div className="pulse-animation"></div>
           <p>Ожидание сканирования...</p>

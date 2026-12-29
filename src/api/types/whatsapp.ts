@@ -276,14 +276,6 @@ export interface TextContent {
   viewOnce: boolean;
 }
 
-export interface ChannelStatusResponse {
-  phoneNumber: string;
-  name: string;
-  icon: string;
-  connected: boolean;
-  status?: string;
-}
-
 export interface QRResponse {
   qrString: string;
   status: string;
