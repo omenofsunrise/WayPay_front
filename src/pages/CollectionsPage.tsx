@@ -1,5 +1,8 @@
+import CustomInput from "../components/ui/fields/CustomInput";
+import PhoneModalInput from "../components/ui/fields/PhoneModalInput";
+import { isValidClientPhone } from "../utils/clientPhone";
 import { useEffect, useState } from "react";
-import { Alert, Button, ConfigProvider, Form, Input, Modal, Popconfirm, Select, Space, Table, Tabs, Tag, Typography, message } from "antd";
+import { Alert, Button, ConfigProvider, Input, Modal, Popconfirm, Select, Space, Table, Tabs, Tag, Typography, message } from "antd";
 import ruRU from "antd/locale/ru_RU";
 import { ExternalLink, Info, Plus, RefreshCw } from "lucide-react";
 import { isAxiosError } from "axios";
@@ -60,6 +63,48 @@ function reason(e: unknown) {
     if (e.response?.data?.message) return e.response.data.message;
   }
   return "Не удалось выполнить запрос. Попробуйте ещё раз.";
+}
+
+const ContactFields = styled.form`
+  display: grid;
+  gap: 20px;
+  padding-top: 12px;
+  label { display: grid; gap: 6px; }
+  small { color: #64748b; }
+  button { justify-self: start; }
+`;
+
+function CollectorForm({ edit, busy, onSave }: {
+  edit: Collector | "new";
+  busy: boolean;
+  onSave: (values: Contact) => void;
+}) {
+  const [fullName, setFullName] = useState(edit === "new" ? "" : edit.fullName);
+  const [phone, setPhone] = useState(edit === "new" ? "" : edit.phone);
+  const [submitted, setSubmitted] = useState(false);
+  const [blurred, setBlurred] = useState(false);
+  const phoneError = !phone ? "Введите телефон" : !isValidClientPhone(phone) ? "Введите корректный телефон" : "";
+
+  return (
+    <ContactFields onSubmit={event => {
+      event.preventDefault();
+      setSubmitted(true);
+      if (!busy && fullName.trim() && !phoneError) onSave({ fullName: fullName.trim(), phone });
+    }}>
+      <label>ФИО
+        <CustomInput name="fullName" inputType="fullname" placeholder="Иванов Иван Иванович"
+          autoFocus maxLength={180} value={fullName} onChange={e => setFullName(e.target.value)}
+          hasError={submitted && !fullName.trim()} errorMessage="Введите ФИО" />
+      </label>
+      <label>Телефон для входа
+        <PhoneModalInput name="phone" allowInternational value={phone}
+          onChange={e => setPhone(e.target.value)} onBlur={() => setBlurred(true)}
+          hasError={(submitted || blurred) && !!phoneError} errorMessage={phoneError} />
+        {edit !== "new" && <small>При смене телефона доступ по старому номеру закроется. Все назначения перейдут на новый номер.</small>}
+      </label>
+      <Button type="primary" htmlType="submit" loading={busy}>Сохранить</Button>
+    </ContactFields>
+  );
 }
 
 export default function CollectionsPage() {
@@ -210,18 +255,9 @@ export default function CollectionsPage() {
         </>}
         {edit && <Modal open title={edit === "new" ? "Новый взыскатель" : "Изменить взыскателя"}
           onCancel={() => setEdit(undefined)} footer={null}>
-          <Form<Contact> layout="vertical" initialValues={edit === "new" ? {} : edit}
-            onFinish={values => save(() => edit === "new" ? api.post(base + "/collectors", values)
-              : api.put(base + "/collectors/" + edit.id, values), "Данные сохранены")}>
-            <Form.Item name="fullName" label="ФИО" rules={[{ required: true, whitespace: true, message: "Введите ФИО" }]}>
-              <Input maxLength={180} autoFocus />
-            </Form.Item>
-            <Form.Item name="phone" label="Телефон для входа" rules={[{ required: true, message: "Введите телефон" }]}
-              extra={edit !== "new" ? "При смене телефона доступ по старому номеру закроется. Все назначения перейдут на новый номер." : undefined}>
-              <Input type="tel" maxLength={32} placeholder="+7 900 000-00-00" />
-            </Form.Item>
-            <Button type="primary" htmlType="submit" loading={busy}>Сохранить</Button>
-          </Form>
+          <CollectorForm edit={edit} busy={busy}
+            onSave={values => save(() => edit === "new" ? api.post(base + "/collectors", values)
+              : api.put(base + "/collectors/" + edit.id, values), "Данные сохранены")} />
         </Modal>}
         {target && <Modal open title={target.collectorId ? "Сменить взыскателя" : "Направить на взыскание"}
           okText={target.collectorId ? "Передать" : "Направить"} okButtonProps={{ disabled: !next }}
