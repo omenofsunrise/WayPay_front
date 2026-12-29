@@ -182,7 +182,7 @@ export default function CollectionsPage() {
   const portal = new URL(api.getUri({ url: base + "/portal", params: { company: companyId } }), location.origin).href;
   const options = people.map(c => ({ value: c.id, label: c.fullName + " · " + c.phone }));
   return (
-    <ConfigProvider locale={ruRU} theme={{ token: { colorPrimary: "#007d88", fontFamily: "inherit", borderRadius: 8 } }}>
+    <ConfigProvider locale={ruRU} theme={{ token: { colorPrimary: "#007d88", colorLink: "#007d88", colorLinkHover: "#006670", colorLinkActive: "#00545c", fontFamily: "inherit", borderRadius: 8 } }}>
       <Wrapper>
         {holder}
         <div className="toolbar">
@@ -234,7 +234,7 @@ export default function CollectionsPage() {
           <div className="toolbar">
             <div>
               <Typography.Text copyable={{ text: portal }}>Ссылка для входа взыскателей</Typography.Text>
-              <div className="muted"><a href={portal} target="_blank" rel="noreferrer">Открыть кабинет <ExternalLink size={12}/></a></div>
+              <div className="muted"><Typography.Link href={portal} target="_blank" rel="noreferrer">Открыть кабинет <ExternalLink size={12}/></Typography.Link></div>
             </div>
             {addCollectorButton}
           </div>
