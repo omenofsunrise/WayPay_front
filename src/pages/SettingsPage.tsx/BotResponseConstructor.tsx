@@ -215,6 +215,7 @@ const BotResponseConstructor = ({
             <TemplatesGrid>
               {visibleTemplates.map((template) => (
                 <TemplateCard
+                  type="button"
                   key={template.id}
                   onClick={() => applyTemplate(template)}
                   disabled={disabled}
@@ -255,6 +256,7 @@ const BotResponseConstructor = ({
                   : null;
                 return (
                   <LoopCard
+                    type="button"
                     key={loop.type}
                     onClick={() => insertLoop(loop)}
                     disabled={disabled || !canInsert}
@@ -420,6 +422,7 @@ const BotResponseConstructor = ({
                   <VarGroupButtons>
                     {group.variables.map((v) => (
                       <VarButton
+                        type="button"
                         key={v.key}
                         onClick={() => insertVariable(v.key)}
                         disabled={disabled}
