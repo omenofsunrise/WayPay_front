@@ -6,7 +6,7 @@ import CustomTable, {
   type RowStyle,
   type Column,
 } from "../components/ui/tables/CustomTable";
-import { useState, useCallback, useEffect } from "react";
+import { lazy, Suspense, useState, useCallback, useEffect } from "react";
 import useCompany from "../api/hooks/useCompany";
 import CompanyModal, {
   type CompanyModalData,
@@ -43,6 +43,8 @@ import CustomTextArea from "../components/ui/fields/CustomTextArea";
 import ToggleSwitch from "../components/ui/Toggles/ToggleSwitch";
 import Tabs from "../components/ui/fields/Tabs";
 import CustomSelect from "../components/ui/fields/CustomSelect";
+
+const ServerErrors = lazy(() => import("../components/AdminPanel/ServerErrors"));
 
 const SALES_MODE_STORAGE_KEY = "adminSalesMode";
 const RESTRICTED_SUPERADMIN_ID = 110;
@@ -867,6 +869,7 @@ const AdminPanelPage = () => {
     | "broadcast"
     | "blacklist-plus"
     | "telegram-collector"
+    | "server-errors"
   >(isRestrictedSuperadmin ? "blacklist-plus" : "companies");
 
   const [isCompanyModalOpen, setIsCompanyModalOpen] = useState(false);
@@ -1653,6 +1656,17 @@ const AdminPanelPage = () => {
       label: "Проверка ЧС+",
       content: <TelegramCollectorManager />,
     },
+    {
+      id: "server-errors",
+      label: "Ошибки сервера",
+      content: salesMode ? (
+        <LoadingText>Для просмотра журнала выключите режим продажи.</LoadingText>
+      ) : (
+        <Suspense fallback={<LoadingText>Загрузка журнала…</LoadingText>}>
+          <ServerErrors />
+        </Suspense>
+      ),
+    },
   ];
 
   const visibleTabs = isRestrictedSuperadmin
@@ -1739,6 +1753,7 @@ const AdminPanelPage = () => {
       </TitleField>
 
       <Tabs
+        wrap
         tabs={visibleTabs}
         activeTab={activeTab}
         onChange={(tabId) => {
@@ -1751,6 +1766,7 @@ const AdminPanelPage = () => {
               | "broadcast"
               | "blacklist-plus"
               | "telegram-collector"
+              | "server-errors"
           );
           setCurrentPage(1);
           setNameFilter("");

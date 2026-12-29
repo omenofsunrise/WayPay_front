@@ -9,6 +9,7 @@ export interface Tab {
 
 interface TabsProps<T extends string> {
   tabs: Tab[];
+  wrap?: boolean;
   activeTab: T;
   onChange: (tabId: T) => void;
   addButton?: ReactNode;
@@ -20,6 +21,7 @@ const Tabs = <T extends string>({
   activeTab, 
   onChange, 
   addButton, 
+  wrap = false,
   fontSize = 14
 }: TabsProps<T>) => {
   const activeTabContent = tabs.find(tab => tab.id === activeTab)?.content;
@@ -27,7 +29,7 @@ const Tabs = <T extends string>({
   return (
     <>
       <TabsContainer>
-        <TabsList>
+        <TabsList $wrap={wrap}>
           {tabs.map((tab) => (
             <TabItem 
               key={tab.id}
@@ -58,12 +60,13 @@ const TabsContainer = styled.div`
   margin-bottom: 20px;
 `;
 
-const TabsList = styled.ul`
+const TabsList = styled.ul<{ $wrap: boolean }>`
   display: flex;
   list-style: none;
   padding: 0;
   margin: 0;
-  gap: 24px;
+  gap: 0 24px;
+  flex-wrap: ${props => props.$wrap ? 'wrap' : 'nowrap'};
   align-items: center;
 `;
 

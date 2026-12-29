@@ -6,7 +6,32 @@ import type {
 } from "../types/applicationUser";
 import type { SendNotificationRequest } from "../types/notification";
 
+export interface ServerErrorEntry {
+  timeUtc: string;
+  traceId: string;
+  status: number;
+  method: string;
+  route: string;
+  companyId: number | null;
+  employeeId: number | null;
+  exceptionType: string;
+  sqlState: string | null;
+  frames: string[];
+}
+
 class AdminPanelService {
+  async getServerErrors(
+    params: { traceId?: string; companyId?: string },
+    signal: AbortSignal
+  ): Promise<ServerErrorEntry[]> {
+    const { data } = await apiClient.get<ServerErrorEntry[]>("/AdminPanel/server-errors", {
+      params: { ...params, limit: 500 },
+      signal,
+    });
+    if (!Array.isArray(data)) throw new Error("Invalid server error list");
+    return data;
+  }
+
   async sendNotification(
     notificationRequest: SendNotificationRequest
   ): Promise<SendNotificationRequest> {
