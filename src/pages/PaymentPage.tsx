@@ -958,7 +958,7 @@ const PaymentPage = () => {
           </span>
           {showPaymentIncome && (
             <span>
-              Доход:{" "}
+              Прибыль:{" "}
               <b style={{ color: "#000" }}>
                 {formatMoney((paymentsData.totalIncome ?? 0).toString())}
               </b>
