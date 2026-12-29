@@ -964,7 +964,7 @@ const PaymentPage = () => {
               </b>
             </span>
           )}
-          <div
+          <div 
             style={{
               display: "flex",
               alignItems: "center",
