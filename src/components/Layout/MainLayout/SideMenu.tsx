@@ -189,7 +189,7 @@ const SideMenu = () => {
     clients: () => true,
     blacklist: () => true,
     // 'credit-application': () => denyPermission('FORBID_CREDIT_APPLICATIONS'),
-    collections: () => hasRole("директор") || !!employee?.permissions?.includes("MANAGE_COLLECTIONS"),
+    collections: () => hasRole("директор") || hasRole("суперадмин") || !!employee?.permissions?.includes("MANAGE_COLLECTIONS"),
     "pending-payments": () => true,
     "payments-calendar": () =>
       hasRole("админ") ||

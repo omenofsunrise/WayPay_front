@@ -431,7 +431,7 @@ const EmployeePage = ({ onViewEmployee }: EmployeePageProps) => {
   const [changingOperator, setChangingOperator] = useState(false);
   const isOperator = (e: Employee) => !!e.permissions?.some(p => p.code === "MANAGE_COLLECTIONS");
   const changeOperator = async (employee: Employee) => {
-    if (changingOperator || !hasRole("директор")) return;
+    if (changingOperator || !(hasRole("директор") || hasRole("суперадмин"))) return;
     setChangingOperator(true);
     try {
       await api.put("/Permission/toggle", { employeeId: employee.id, permissionCode: "MANAGE_COLLECTIONS" });
@@ -935,7 +935,7 @@ const EmployeePage = ({ onViewEmployee }: EmployeePageProps) => {
       )}
     </CenteredCell>,
     <CenteredCell>
-      {hasRole("директор") && employee.role !== "суперадмин" ? (
+      {(hasRole("директор") || hasRole("суперадмин")) && employee.role !== "суперадмин" ? (
         <Checkbox checked={isOperator(employee)} onChange={() => changeOperator(employee)} />
       ) : <MutedText>{isOperator(employee) ? "✓" : "—"}</MutedText>}
     </CenteredCell>,

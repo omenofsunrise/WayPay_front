@@ -44,8 +44,8 @@ function reason(e: unknown) {
 
 export default function CollectionsPage() {
   const { authInfo, hasRole } = useAuth();
-  const director = hasRole("директор");
-  const operator = !!authInfo?.employee.permissions?.includes("MANAGE_COLLECTIONS");
+  const director = hasRole("директор") || hasRole("суперадмин");
+  const operator = hasRole("суперадмин") || !!authInfo?.employee.permissions?.includes("MANAGE_COLLECTIONS");
   const companyId = authInfo?.employee.companyId;
   const [tab, setTab] = useState("payments");
   const payments = operator && (!director || tab === "payments");
@@ -136,7 +136,7 @@ export default function CollectionsPage() {
             </Space>
             <span>Платежей · {total}</span>
           </div>
-          {!loading && !error && !people.length && <Alert type="info" message="Для назначения директору нужно добавить взыскателя." />}
+          {!loading && !error && !people.length && <Alert type="info" message="Для назначения нужно добавить взыскателя." />}
           <Table<Payment> loading={loading} rowKey="id" dataSource={rows} scroll={{ x: 1030 }}
             pagination={{ current: page, pageSize: 30, total, onChange: setPage, showSizeChanger: false, hideOnSinglePage: true }}
             locale={{ emptyText: "Просроченных платежей не найдено" }} columns={[
