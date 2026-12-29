@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Alert, Button, ConfigProvider, Form, Input, Modal, Popconfirm, Select, Space, Table, Tabs, Tag, Typography, message } from "antd";
 import ruRU from "antd/locale/ru_RU";
-import { ExternalLink, Plus, RefreshCw } from "lucide-react";
+import { ExternalLink, Info, Plus, RefreshCw } from "lucide-react";
 import { isAxiosError } from "axios";
 import styled from "styled-components";
 import api from "../api/client";
@@ -30,6 +30,26 @@ const Wrapper = styled.div`
   .ant-table-wrapper { overflow: hidden; background: white; border: 1px solid #dfe4e8; border-radius: 12px; }
   .ant-pagination { padding-right: 14px; }
   .ant-alert { margin-bottom: 16px; }
+  .collector-notice {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 16px;
+    padding: 12px 16px;
+    background: #e6f7f7;
+    border: 1px solid #91d4d5;
+    border-radius: 10px;
+    color: #15565b;
+    font-size: 14px;
+    text-align: left;
+  }
+  .collector-notice > svg { color: #007d88; }
+  .collector-notice > span { flex: 1 1 220px; }
+  @media (max-width: 600px) {
+    .collector-notice > span { flex-basis: calc(100% - 32px); }
+    .collector-notice > button { width: 100%; }
+  }
   .ant-typography { overflow-wrap: anywhere; }
 `;
 
@@ -111,6 +131,9 @@ export default function CollectionsPage() {
   }
 
   if (!director && !operator) return <Alert type="warning" message="Нет доступа к взысканиям" />;
+  const addCollectorButton = director && (
+    <Button type="primary" icon={<Plus size={16}/>} onClick={() => setEdit("new")}>Добавить взыскателя</Button>
+  );
   const portal = new URL(api.getUri({ url: base + "/portal", params: { company: companyId } }), location.origin).href;
   const options = people.map(c => ({ value: c.id, label: c.fullName + " · " + c.phone }));
   return (
@@ -136,7 +159,15 @@ export default function CollectionsPage() {
             </Space>
             <span>Платежей · {total}</span>
           </div>
-          {!loading && !error && !people.length && <Alert type="info" message="Для назначения нужно добавить взыскателя." />}
+          {!loading && !error && !people.length && (
+            <div className="collector-notice" role="status">
+              <Info size={18} aria-hidden="true" />
+              <span>{director
+                ? "Чтобы направить платёж на взыскание, добавьте первого взыскателя."
+                : "Взыскателей пока нет. Попросите директора или суперадмина добавить взыскателя."}</span>
+              {addCollectorButton}
+            </div>
+          )}
           <Table<Payment> loading={loading} rowKey="id" dataSource={rows} scroll={{ x: 1030 }}
             pagination={{ current: page, pageSize: 30, total, onChange: setPage, showSizeChanger: false, hideOnSinglePage: true }}
             locale={{ emptyText: "Просроченных платежей не найдено" }} columns={[
@@ -160,7 +191,7 @@ export default function CollectionsPage() {
               <Typography.Text copyable={{ text: portal }}>Ссылка для входа взыскателей</Typography.Text>
               <div className="muted"><a href={portal} target="_blank" rel="noreferrer">Открыть кабинет <ExternalLink size={12}/></a> · Вход по звонку</div>
             </div>
-            <Button type="primary" icon={<Plus size={16}/>} onClick={() => setEdit("new")}>Добавить взыскателя</Button>
+            {addCollectorButton}
           </div>
           <Table<Collector> rowKey="id" loading={loading} dataSource={people} scroll={{ x: 700 }}
             locale={{ emptyText: "Пока нет взыскателей" }} pagination={{ pageSize: 20, hideOnSinglePage: true, showSizeChanger: false }}
