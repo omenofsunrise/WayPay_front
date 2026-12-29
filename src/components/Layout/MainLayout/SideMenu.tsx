@@ -52,6 +52,10 @@ const menuItemsMap: Record<
     subItems: { "/blacklist": "blacklist" },
   },
   // '/credit-application': { mainItem: 'clients', subItems: { '/credit-application': 'credit-application' } },
+  "/collections": {
+    mainItem: "payments",
+    subItems: { "/collections": "collections" },
+  },
   "/schedules": {
     mainItem: "payments",
     subItems: { "/schedules": "pending-payments" },
@@ -185,6 +189,7 @@ const SideMenu = () => {
     clients: () => true,
     blacklist: () => true,
     // 'credit-application': () => denyPermission('FORBID_CREDIT_APPLICATIONS'),
+    collections: () => hasRole("директор") || !!employee?.permissions?.includes("MANAGE_COLLECTIONS"),
     "pending-payments": () => true,
     "payments-calendar": () =>
       hasRole("админ") ||
@@ -336,6 +341,7 @@ const SideMenu = () => {
       clients: "Клиенты",
       blacklist: "Чёрный список",
       // 'credit-application': 'Заявки',
+      collections: "Взыскания",
       "pending-payments": "Ожидаемые",
       "payments-calendar": "Календарь",
       "payments-journal": "Журнал",
@@ -682,7 +688,7 @@ const SideMenu = () => {
               $selected={
                 selectedSideMenuItem === "pending-payments" ||
                 selectedSideMenuItem === "payments-calendar" ||
-                selectedSideMenuItem === "payments-journal"
+                selectedSideMenuItem === "payments-journal" || selectedSideMenuItem === "collections"
               }
             >
               <Icon
@@ -691,7 +697,7 @@ const SideMenu = () => {
                 $selected={
                   selectedSideMenuItem === "pending-payments" ||
                   selectedSideMenuItem === "payments-calendar" ||
-                  selectedSideMenuItem === "payments-journal"
+                  selectedSideMenuItem === "payments-journal" || selectedSideMenuItem === "collections"
                 }
               />
               {!collapsed && (
@@ -750,6 +756,14 @@ const SideMenu = () => {
                 >
                   Журнал
                 </SubMenuItem>
+                {checkMenuItemPermission("collections") && (
+                  <SubMenuItem
+                    onClick={() => handleSubMenuItemClick("collections", "/collections")}
+                    $selected={selectedSideMenuItem === "collections"}
+                  >
+                    Взыскания
+                  </SubMenuItem>
+                )}
               </SubMenu>
             )}
           </DraggableRow>

@@ -14,6 +14,7 @@ import ClientPage from "./pages/ClientPage";
 import BlacklistPage from "./pages/BlacklistPage";
 import InvestorPage from "./pages/InvestorPage";
 import NewCreditPage from "./pages/NewCreditPage";
+import CollectionsPage from "./pages/CollectionsPage";
 import SchedulePage from "./pages/Schedule/SchedulePage";
 import CreditControlPage from "./pages/CreditControlPage";
 import ProfilePage from "./pages/ProfilePage/ProfilePage";
@@ -625,6 +626,8 @@ function App() {
                     </MainLayout>
                   }
                 />
+
+                <Route path="collections" element={<MainLayout><CollectionsPage /></MainLayout>} />
 
                 <Route
                   path="schedules"

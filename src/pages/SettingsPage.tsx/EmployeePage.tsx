@@ -20,7 +20,7 @@ import { useEmployee } from "../../api/hooks/useEmployee";
 import { usePermission } from "../../api/hooks/usePermission";
 import type { Employee, EmployeeFilterRequest } from "../../api/types/employee";
 import Avatar from "../../components/Profile/Avatar";
-import { FILE_BASE_URL } from "../../api/client";
+import api, { FILE_BASE_URL } from "../../api/client";
 import { useAuth } from "../../сontext/AuthContext";
 import PhoneLink from "../../components/ui/links/PhoneLink";
 import Checkbox from "../../components/ui/CheckBoxes/Checkbox";
@@ -214,7 +214,7 @@ const EmployeePage = ({ onViewEmployee }: EmployeePageProps) => {
     direction: "asc" | "desc";
   }>({ key: null, direction: "asc" });
   const pageSize = 10;
-  const { authInfo, hasRole, isSuperAdminIdUser } = useAuth();
+  const { authInfo, hasRole, isSuperAdminIdUser, refresh } = useAuth();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalMode, setModalMode] = useState<"create" | "edit" | "view">(
     "create"
@@ -426,6 +426,21 @@ const EmployeePage = ({ onViewEmployee }: EmployeePageProps) => {
     } finally {
       setIsSavingRole(false);
     }
+  };
+
+  const [changingOperator, setChangingOperator] = useState(false);
+  const isOperator = (e: Employee) => !!e.permissions?.some(p => p.code === "MANAGE_COLLECTIONS");
+  const changeOperator = async (employee: Employee) => {
+    if (changingOperator || !hasRole("директор")) return;
+    setChangingOperator(true);
+    try {
+      await api.put("/Permission/toggle", { employeeId: employee.id, permissionCode: "MANAGE_COLLECTIONS" });
+      await loadEmployees();
+      if (employee.id === authInfo?.employee.id) await refresh();
+      addToast("success", isOperator(employee) ? "Доступ к взысканиям закрыт" : "Оператор взыскателей назначен");
+    } catch {
+      addToast("error", "Не удалось изменить доступ к взысканиям");
+    } finally { setChangingOperator(false); }
   };
 
   const hasAccountingPermission = (employee: Employee): boolean =>
@@ -919,6 +934,11 @@ const EmployeePage = ({ onViewEmployee }: EmployeePageProps) => {
         <MutedText>{canSeeInvestorFinances(employee) ? "✓" : "—"}</MutedText>
       )}
     </CenteredCell>,
+    <CenteredCell>
+      {hasRole("директор") && employee.role !== "суперадмин" ? (
+        <Checkbox checked={isOperator(employee)} onChange={() => changeOperator(employee)} />
+      ) : <MutedText>{isOperator(employee) ? "✓" : "—"}</MutedText>}
+    </CenteredCell>,
   ]);
 
   const rowStyles: { [rowIndex: number]: RowStyle } = {};
@@ -1012,6 +1032,7 @@ const EmployeePage = ({ onViewEmployee }: EmployeePageProps) => {
               { name: "Адрес", align: "left" },
               { name: "Бухгалтерия", align: "center" },
               { name: "Финансы инвесторов", align: "center" },
+              { name: "Оператор взыскателей", align: "center" },
             ]}
             data={tableData}
             onRowDoubleClick={handleRowDoubleClick}
