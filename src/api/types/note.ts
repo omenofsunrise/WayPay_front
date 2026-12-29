@@ -11,6 +11,8 @@ export interface Note {
   content: string;
   createdAt: string;
   employeeId: number;
+  employeeName?: string;
+  hasFile?: boolean;
   noteableType: NoteableType;
   noteableId: number;
   fileName?: string;

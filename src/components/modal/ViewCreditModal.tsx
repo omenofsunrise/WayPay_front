@@ -629,27 +629,24 @@ const ViewCreditModal: React.FC<ViewCreditModalProps> = ({
   const [noteImages, setNoteImages] = useState<string[]>([]);
   const { createPrivateChat } = useChat();
 
-  // Обновляем состояние заметок при загрузке из API
   useEffect(() => {
-    if (initialNotes) {
-      // Преобразуем заметки и добавляем флаг загрузки файлов
-      const notesWithFiles: NoteWithFile[] = initialNotes.map((note) => ({
-        ...note,
-        isLoading: false,
-      }));
-      setNotes(notesWithFiles);
+    let cancelled = false;
+    const items = initialNotes.map(note => {
+      // До обновления API признаком вложения служит имя файла.
+      const hasFile = note.hasFile ?? Boolean(note.fileName);
+      return { ...note, hasFile, isLoading: hasFile && !note.fileBase64 };
+    });
+    setNotes(items);
 
-      // Сразу загружаем файлы для всех заметок, которые имеют fileId
-      loadFilesForNotes(notesWithFiles);
-    }
+    const loadAttachments = async () => {
+      for (const note of items) {
+        if (cancelled) break;
+        if (note.isLoading) await loadNoteFile(note.id);
+      }
+    };
+    void loadAttachments();
+    return () => { cancelled = true; };
   }, [initialNotes]);
-
-  // Загрузка файлов для заметок
-  const loadFilesForNotes = async (notesToLoad: NoteWithFile[]) => {
-    for (const note of notesToLoad) {
-      await loadNoteFile(note.id);
-    }
-  };
 
   // Загрузка файла для конкретной заметки
   const loadNoteFile = async (noteId: number) => {
@@ -663,33 +660,30 @@ const ViewCreditModal: React.FC<ViewCreditModalProps> = ({
 
       const fileData = await getFileByNote(noteId);
 
-      if (fileData) {
-        // Обновляем заметку с загруженным файлом
-        setNotes((prevNotes) =>
-          prevNotes.map((note) => {
-            if (note.id === noteId) {
-              // Определяем тип файла по имени или используем дефолтный
-              let fileName = note.fileName || `file_${noteId}`;
-              let fileBase64 = fileData;
-
-              // Если это изображение, добавляем data URL prefix
-              if (isImageFile(fileName)) {
-                const extension = fileName.split(".").pop()?.toLowerCase();
-                const mimeType = getMimeTypeFromExtension(extension);
-                fileBase64 = `data:${mimeType};base64,${fileData}`;
-              }
-
-              return {
-                ...note,
-                fileBase64,
-                fileName,
-                isLoading: false,
-              };
+      if (!fileData) throw new Error("Пустое вложение");
+      // Обновляем заметку с загруженным файлом
+      setNotes((prevNotes) =>
+        prevNotes.map((note) => {
+          if (note.id === noteId) {
+            // Определяем тип файла по имени или используем дефолтный
+            let fileName = note.fileName || `file_${noteId}`;
+            let fileBase64 = fileData;
+            // Если это изображение, добавляем data URL prefix
+            if (isImageFile(fileName)) {
+              const extension = fileName.split(".").pop()?.toLowerCase();
+              const mimeType = getMimeTypeFromExtension(extension);
+              fileBase64 = `data:${mimeType};base64,${fileData}`;
             }
-            return note;
-          })
-        );
-      }
+            return {
+              ...note,
+              fileBase64,
+              fileName,
+              isLoading: false,
+            };
+          }
+          return note;
+        })
+      );
     } catch (error) {
       console.error(`Error loading file for note ${noteId}:`, error);
       setNotes((prevNotes) =>
@@ -1198,7 +1192,7 @@ const ViewCreditModal: React.FC<ViewCreditModalProps> = ({
       formatDate(note.createdAt),
       <NoteContent key={`note-${note.id}`}>
         {note.content}
-        {note.fileId && !note.fileBase64 && note.isLoading && (
+        {note.hasFile && !note.fileBase64 && note.isLoading && (
           <FileContainer>
             <LoadingFile>
               <LoadingSpinner />
@@ -1206,7 +1200,7 @@ const ViewCreditModal: React.FC<ViewCreditModalProps> = ({
             </LoadingFile>
           </FileContainer>
         )}
-        {note.fileId && !note.fileBase64 && !note.isLoading && (
+        {note.hasFile && !note.fileBase64 && !note.isLoading && (
           <FileContainer>
             <RetryFile onClick={(e) => handleForceLoadFile(note.id, e)}>
               <svg
