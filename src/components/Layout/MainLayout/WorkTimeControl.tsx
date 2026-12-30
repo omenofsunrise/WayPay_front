@@ -10,6 +10,10 @@ import type {
   WorkTimeReport,
   WorkTimeStatus,
 } from "../../../api/types/workTime";
+import {
+  CONTRACT_FILTER_OPENED_EVENT,
+  WORK_TIME_OPENED_EVENT,
+} from "./popupEvents";
 
 const toDateInput = (date: Date) => {
   const year = date.getFullYear();
@@ -92,6 +96,19 @@ const WorkTimeControl = () => {
   }, []);
 
   useEffect(() => {
+    const closeWhenFilterOpens = () => setIsOpen(false);
+    window.addEventListener(
+      CONTRACT_FILTER_OPENED_EVENT,
+      closeWhenFilterOpens
+    );
+    return () =>
+      window.removeEventListener(
+        CONTRACT_FILTER_OPENED_EVENT,
+        closeWhenFilterOpens
+      );
+  }, []);
+
+  useEffect(() => {
     if (isOpen) loadReport();
   }, [isOpen, loadReport]);
 
@@ -140,12 +157,20 @@ const WorkTimeControl = () => {
     }
   };
 
+  const togglePanel = () => {
+    const nextIsOpen = !isOpen;
+    if (nextIsOpen) {
+      window.dispatchEvent(new Event(WORK_TIME_OPENED_EVENT));
+    }
+    setIsOpen(nextIsOpen);
+  };
+
   return (
     <Root ref={rootRef}>
       <TimerButton
         type="button"
         $active={Boolean(status?.currentShift)}
-        onClick={() => setIsOpen((value) => !value)}
+        onClick={togglePanel}
         title="Учёт рабочего времени"
       >
         <StatusDot $active={Boolean(status?.currentShift)} />

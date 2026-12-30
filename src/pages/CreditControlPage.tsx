@@ -49,6 +49,10 @@ import {
   forgetScroll,
 } from "../utils/listPosition";
 import { useTopMenuActions } from "../сontext/TopMenuActionsContext";
+import {
+  CONTRACT_FILTER_OPENED_EVENT,
+  WORK_TIME_OPENED_EVENT,
+} from "../components/Layout/MainLayout/popupEvents";
 
 interface EmptyStarIconProps {
   isSelected?: boolean;
@@ -98,6 +102,13 @@ const CreditControlPage = () => {
   useEffect(() => {
     localStorage.setItem(FILTER_OPEN_STORAGE_KEY, String(isFilterModalOpen));
   }, [isFilterModalOpen]);
+
+  useEffect(() => {
+    const closeWhenWorkTimeOpens = () => setIsFilterModalOpen(false);
+    window.addEventListener(WORK_TIME_OPENED_EVENT, closeWhenWorkTimeOpens);
+    return () =>
+      window.removeEventListener(WORK_TIME_OPENED_EVENT, closeWhenWorkTimeOpens);
+  }, []);
   const [contractNumber, setContractNumber] = useState(
     () => savedFilters?.contractNumber ?? ""
   );
@@ -687,7 +698,13 @@ const CreditControlPage = () => {
     setRightAction(
       <FilterIconButton
         type="button"
-        onClick={() => setIsFilterModalOpen((v) => !v)}
+        onClick={() => {
+          const nextIsOpen = !isFilterModalOpen;
+          if (nextIsOpen) {
+            window.dispatchEvent(new Event(CONTRACT_FILTER_OPENED_EVENT));
+          }
+          setIsFilterModalOpen(nextIsOpen);
+        }}
         $hasActiveFilters={hasActiveFilters}
         aria-label="Фильтр"
         title="Фильтр"

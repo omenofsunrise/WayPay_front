@@ -78,6 +78,10 @@ import {
 } from "../utils/listPosition";
 import useSender from "../api/hooks/useSender";
 import { useTopMenuActions } from "../сontext/TopMenuActionsContext";
+import {
+  CONTRACT_FILTER_OPENED_EVENT,
+  WORK_TIME_OPENED_EVENT,
+} from "../components/Layout/MainLayout/popupEvents";
 import { getCreditGuarantors } from "../utils/creditGuarantors";
 
 type ShareOption = "contractData" | "paymentHistory" | "paymentSchedule";
@@ -382,6 +386,13 @@ const CreditPage = () => {
   useEffect(() => {
     localStorage.setItem(FILTER_OPEN_STORAGE_KEY, String(isFilterModalOpen));
   }, [isFilterModalOpen]);
+
+  useEffect(() => {
+    const closeWhenWorkTimeOpens = () => setIsFilterModalOpen(false);
+    window.addEventListener(WORK_TIME_OPENED_EVENT, closeWhenWorkTimeOpens);
+    return () =>
+      window.removeEventListener(WORK_TIME_OPENED_EVENT, closeWhenWorkTimeOpens);
+  }, []);
   const { exportData, isExporting, exportProgress } = useExport<Credit>();
   const [isMisafirExporting, setIsMisafirExporting] = useState(false);
   const {
@@ -1457,7 +1468,13 @@ const CreditPage = () => {
     setRightAction(
       <FilterIconButton
         type="button"
-        onClick={() => setIsFilterModalOpen((v) => !v)}
+        onClick={() => {
+          const nextIsOpen = !isFilterModalOpen;
+          if (nextIsOpen) {
+            window.dispatchEvent(new Event(CONTRACT_FILTER_OPENED_EVENT));
+          }
+          setIsFilterModalOpen(nextIsOpen);
+        }}
         $hasActiveFilters={hasActiveFilters}
         aria-label="Фильтр"
         title="Фильтр"
