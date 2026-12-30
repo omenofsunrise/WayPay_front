@@ -303,7 +303,7 @@ const StatusDot = styled.span<{ $active: boolean }>`
 
 const Panel = styled.div`
   position: absolute;
-  top: 44px;
+  top: 8px;
   /* Показываем панель слева от кнопки, чтобы она не заходила под фильтр
      страницы, закреплённый у правого края. */
   right: calc(100% + 12px);
@@ -316,6 +316,7 @@ const Panel = styled.div`
   box-shadow: 0 14px 38px rgba(15, 23, 42, 0.18);
   padding: 16px;
   z-index: 120;
+  text-align: left;
 
   @media (max-width: 700px) {
     right: 0;
@@ -327,7 +328,7 @@ const PanelHeader = styled.div`
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  align-items: center;
+  align-items: flex-start;
 `;
 
 const PanelTitle = styled.div`
@@ -369,6 +370,7 @@ const DateField = styled.label`
   gap: 4px;
   color: #6b7280;
   font-size: 11px;
+  text-align: left;
 
   input {
     border: 1px solid #d1d5db;
@@ -422,7 +424,7 @@ const ShiftDuration = styled.strong`
 
 const EmptyText = styled.div`
   padding: 22px 4px;
-  text-align: center;
+  text-align: left;
   color: #9ca3af;
   font-size: 13px;
 `;
