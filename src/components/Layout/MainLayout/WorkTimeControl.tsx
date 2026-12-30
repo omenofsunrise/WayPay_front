@@ -304,7 +304,9 @@ const StatusDot = styled.span<{ $active: boolean }>`
 const Panel = styled.div`
   position: absolute;
   top: 44px;
-  right: 0;
+  /* Показываем панель слева от кнопки, чтобы она не заходила под фильтр
+     страницы, закреплённый у правого края. */
+  right: calc(100% + 12px);
   width: min(440px, calc(100vw - 32px));
   max-height: min(620px, calc(100vh - 80px));
   overflow: auto;
@@ -314,6 +316,11 @@ const Panel = styled.div`
   box-shadow: 0 14px 38px rgba(15, 23, 42, 0.18);
   padding: 16px;
   z-index: 120;
+
+  @media (max-width: 700px) {
+    right: 0;
+    width: min(440px, calc(100vw - 32px));
+  }
 `;
 
 const PanelHeader = styled.div`

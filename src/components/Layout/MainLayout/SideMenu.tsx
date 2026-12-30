@@ -1447,13 +1447,23 @@ const MenuList = styled.div<CollapsibleProps>`
 `;
 
 const ArrowIcon = styled.img<CollapsibleProps>`
-  width: 22px;
-  height: 22px;
-  margin-bottom: 28px;
+  width: 36px;
+  height: 36px;
+  padding: 7px;
+  box-sizing: border-box;
+  margin-bottom: 21px;
   cursor: pointer;
+  flex: 0 0 36px;
+  position: relative;
+  z-index: 2;
+  border-radius: 6px;
   transform: ${({ $collapsed }) =>
     $collapsed ? "rotate(180deg)" : "rotate(0)"};
   transition: transform 0.3s ease;
+
+  &:hover {
+    background: rgba(209, 213, 219, 0.5);
+  }
 `;
 
 const Logo = styled.img`
