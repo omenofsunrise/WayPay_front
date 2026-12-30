@@ -1469,11 +1469,13 @@ const CreditPage = () => {
       <FilterIconButton
         type="button"
         onClick={() => {
-          const nextIsOpen = !isFilterModalOpen;
-          if (nextIsOpen) {
-            window.dispatchEvent(new Event(CONTRACT_FILTER_OPENED_EVENT));
-          }
-          setIsFilterModalOpen(nextIsOpen);
+          setIsFilterModalOpen((currentIsOpen) => {
+            const nextIsOpen = !currentIsOpen;
+            if (nextIsOpen) {
+              window.dispatchEvent(new Event(CONTRACT_FILTER_OPENED_EVENT));
+            }
+            return nextIsOpen;
+          });
         }}
         $hasActiveFilters={hasActiveFilters}
         aria-label="Фильтр"
