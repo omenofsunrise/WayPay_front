@@ -11,6 +11,10 @@ import {
   setUiSettings,
   type CreditsDisplayMode,
 } from "../../utils/uiSettings";
+import {
+  getPinAccountSwitchSetting,
+  setPinAccountSwitchSetting,
+} from "../../api/utils/auth-storage";
 
 interface SettingsModalProps {
   onClose: () => void;
@@ -176,6 +180,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
   const [hideCurrency, setHideCurrency] = useState(false);
   const [autoCollapseMenu, setAutoCollapseMenu] = useState(false);
   const [collapseFiltersOnClick, setCollapseFiltersOnClick] = useState(false);
+  const [pinAccountSwitch, setPinAccountSwitch] = useState(false);
   const [disableNotifications, setDisableNotifications] = useState(false);
   const [
     showContractCreationNotification,
@@ -198,6 +203,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
     setHideCurrency(getHideCurrencySetting());
     setAutoCollapseMenu(getAutoCollapseMenuSetting());
     setCollapseFiltersOnClick(getCollapseFiltersOnClickSetting());
+    setPinAccountSwitch(getPinAccountSwitchSetting());
     setDisableNotifications(getDisableNotificationsSetting());
     setShowContractCreationNotification(
       getShowContractCreationNotificationSetting()
@@ -224,6 +230,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
     setHideCurrencySetting(hideCurrency);
     setAutoCollapseMenuSetting(autoCollapseMenu);
     setCollapseFiltersOnClickSetting(collapseFiltersOnClick);
+    setPinAccountSwitchSetting(pinAccountSwitch);
     setDisableNotificationsSetting(disableNotifications);
     setShowContractCreationNotificationSetting(
       showContractCreationNotification
@@ -274,6 +281,11 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
             label="Сворачивать панель фильтров (по Enter и клику в разделе)"
             checked={collapseFiltersOnClick}
             onChange={(e) => setCollapseFiltersOnClick(e)}
+          />
+          <Checkbox
+            label="Переключать аккаунт по PIN-коду"
+            checked={pinAccountSwitch}
+            onChange={(e) => setPinAccountSwitch(e)}
           />
 
           <SectionGroup>

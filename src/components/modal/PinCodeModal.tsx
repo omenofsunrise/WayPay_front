@@ -1,7 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import styled from 'styled-components';
 import apiClient, { API_BASE_URL } from '../../api/client';
-import { authStorage } from '../../api/utils/auth-storage';
+import {
+  authStorage,
+  getPinAccountSwitchSetting,
+} from '../../api/utils/auth-storage';
 
 const PIN_LENGTH = 5;
 
@@ -52,19 +55,48 @@ const PinCodeModal: React.FC<PinCodeModalProps> = ({
         await apiClient.post('/Auth/setup-pin', { pinCode: pin });
         onSuccess();
       } else {
+        const currentAccountId = authStorage.getActiveAccountId();
+        const storedAccounts = authStorage.getAccounts();
+        const accounts = getPinAccountSwitchSetting() && storedAccounts.length > 1
+          ? [
+              ...storedAccounts.filter((account) => account.id === currentAccountId),
+              ...storedAccounts.filter((account) => account.id !== currentAccountId),
+            ]
+          : [
+              {
+                id: currentAccountId,
+                accessToken: authStorage.getAccessToken() || "",
+                refreshToken: authStorage.getRefreshToken() || "",
+              },
+            ];
 
-        const refreshToken = authStorage.getRefreshToken();
-        const accessToken = authStorage.getAccessToken();
-        const pinCode = pin;
-        const response = await apiClient.post(`${API_BASE_URL}/Auth/refresh`, {
-            accessToken,
-            refreshToken,
-            pinCode
-        });
-        const { accessToken: newAccessToken, refreshToken: newRefreshToken } = response.data;
-        authStorage.setTokens(newAccessToken, newRefreshToken);
+        let switchedAccount = false;
+        let lastError: unknown;
+        for (const account of accounts) {
+          try {
+            const response = await apiClient.post(`${API_BASE_URL}/Auth/refresh`, {
+              accessToken: account.accessToken,
+              refreshToken: account.refreshToken,
+              pinCode: pin,
+            });
+            const {
+              accessToken: newAccessToken,
+              refreshToken: newRefreshToken,
+            } = response.data;
 
-        onSuccess(pin);
+            if (account.id && account.id !== currentAccountId) {
+              authStorage.switchAccount(account.id);
+              switchedAccount = true;
+            }
+            authStorage.setTokens(newAccessToken, newRefreshToken);
+            onSuccess(pin);
+            if (switchedAccount) window.location.reload();
+            return;
+          } catch (error) {
+            lastError = error;
+          }
+        }
+        throw lastError ?? new Error("Не удалось проверить пин-код");
       }
     } catch (err) {
       const newAttempts = attempts + 1;

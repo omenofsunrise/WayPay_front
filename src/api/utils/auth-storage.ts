@@ -12,6 +12,14 @@ export interface StoredAccount {
 }
 
 export const MAX_ACCOUNTS = 3;
+export const PIN_ACCOUNT_SWITCH_KEY = "allowPinAccountSwitch";
+
+export const getPinAccountSwitchSetting = (): boolean =>
+  localStorage.getItem(PIN_ACCOUNT_SWITCH_KEY) === "true";
+
+export const setPinAccountSwitchSetting = (value: boolean): void => {
+  localStorage.setItem(PIN_ACCOUNT_SWITCH_KEY, String(value));
+};
 
 class AuthStorage {
   private readonly ACCESS_TOKEN_KEY = "access_token";
