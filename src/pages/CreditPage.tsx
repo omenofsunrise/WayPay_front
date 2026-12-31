@@ -1261,8 +1261,7 @@ const CreditPage = () => {
     clientFullName,
     clientPhone,
     investorName,
-    objectType,
-    selectedInvestmentSource,
+    activeTab,
     creditTypeId,
   ]);
 
@@ -1273,6 +1272,47 @@ const CreditPage = () => {
   const filtersSettledRef = useRef(false);
   useScrollMemory(SCROLL_KEY, isListMode);
   const restoredRef = useRef(false);
+
+  const creditParams = useMemo(() => ({
+    name: contractNumber || undefined,
+    clientFullname: clientFullName || undefined,
+    clientPhone: clientPhone || undefined,
+    includeAllStates: includeAllStates ? true : undefined,
+    investorNickname:
+      selectedInvestmentSource?.type === "pool"
+        ? undefined
+        : investorName || undefined,
+    investorPoolId:
+      selectedInvestmentSource?.type === "pool"
+        ? selectedInvestmentSource.id
+        : undefined,
+    dateFrom: fromDate ? new Date(fromDate) : undefined,
+    dateTo: toDate ? new Date(toDate) : undefined,
+    CreatedAt: fromCreationDate ? new Date(fromCreationDate) : undefined,
+    CreatedTo: toCreationDate ? new Date(toCreationDate) : undefined,
+    creditTypeId: creditTypeId || undefined,
+    clientAddress: clientAddress || undefined,
+    paymentMethod: paymentMethodFilter || undefined,
+    sortBy: sortConfig.key ?? undefined,
+    sortDirection: sortConfig.direction,
+    ...filters,
+  }), [
+    includeAllStates,
+    clientFullName,
+    clientPhone,
+    investorName,
+    paymentMethodFilter,
+    fromDate,
+    toDate,
+    toCreationDate,
+    fromCreationDate,
+    creditTypeId,
+    clientAddress,
+    sortConfig,
+    filters,
+    contractNumber,
+    selectedInvestmentSource,
+  ]);
 
   const loadCredits = useCallback(async (refreshAll = false) => {
     if (!isPageSizeReady) return;
@@ -1286,40 +1326,13 @@ const CreditPage = () => {
     abortControllerRef.current = controller;
     const signal = controller.signal;
 
-    const shouldInclude = includeAllStates;
-
     // Возврат в список: строк в памяти нет, а номер страницы восстановлен из
     // хранилища. Накопленное надо поднять целиком, иначе человек увидел бы
     // середину списка без всего, что над ней.
     const isRestoring =
       isListMode && currentPage > 1 && (refreshAll || accumulatedItemsRef.current.length === 0);
 
-    const params = {
-      page: currentPage,
-      pageSize: itemsPerPage,
-      name: contractNumber || undefined,
-      clientFullname: clientFullName || undefined,
-      clientPhone: clientPhone || undefined,
-      includeAllStates: shouldInclude ? true : undefined,
-      investorNickname:
-        selectedInvestmentSource?.type === "pool"
-          ? undefined
-          : investorName || undefined,
-      investorPoolId:
-        selectedInvestmentSource?.type === "pool"
-          ? selectedInvestmentSource.id
-          : undefined,
-      dateFrom: fromDate ? new Date(fromDate) : undefined,
-      dateTo: toDate ? new Date(toDate) : undefined,
-      CreatedAt: fromCreationDate ? new Date(fromCreationDate) : undefined,
-      CreatedTo: toCreationDate ? new Date(toCreationDate) : undefined,
-      creditTypeId: creditTypeId || undefined,
-      clientAddress: clientAddress || undefined,
-      paymentMethod: paymentMethodFilter || undefined,
-      sortBy: sortConfig.key ?? undefined,
-      sortDirection: sortConfig.direction,
-      ...filters,
-    };
+    const params = { ...creditParams, page: currentPage, pageSize: itemsPerPage };
 
     if (isRestoring) {
       // Сервер не отдаёт больше сотни строк за раз, поэтому поднимаем
@@ -1385,21 +1398,8 @@ const CreditPage = () => {
     accumulatedItemsRef,
     setAccumulatedItems,
     currentPage,
-    includeAllStates,
-    clientFullName,
-    clientPhone,
-    investorName,
+    creditParams,
     isPageSizeReady,
-    fromDate,
-    toDate,
-    toCreationDate,
-    fromCreationDate,
-    creditTypeId,
-    clientAddress,
-    sortConfig,
-    filters,
-    contractNumber,
-    selectedInvestmentSource,
     isListMode,
     itemsPerPage,
   ]);
@@ -1628,31 +1628,13 @@ const CreditPage = () => {
   ]);
 
   // Экспорт всех договоров по текущему фильтру.
+  const fetchExportPage = (page: number, pageSize: number) =>
+    creditService.getCredits({ ...creditParams, page, pageSize });
+
   const handleExport = async () => {
     try {
       await exportData({
-        fetchData: async (page, pageSize) => {
-          const params = {
-            page,
-            pageSize,
-            creditId: contractNumber || undefined,
-            clientFullname: clientFullName || undefined,
-            clientPhone: clientPhone || undefined,
-            investorNickname: investorName || undefined,
-            dateFrom: fromDate ? new Date(fromDate) : undefined,
-            dateTo: toDate ? new Date(toDate) : undefined,
-            creditTypeId: creditTypeId || undefined,
-            sortBy: sortConfig.key ?? undefined,
-            sortDirection: sortConfig.direction,
-            ...filters,
-          };
-
-          const result = await creditService.getCredits(params);
-          return {
-            items: Array.isArray(result.items) ? result.items : [],
-            totalCount: result.totalCount || 0,
-          };
-        },
+        fetchData: fetchExportPage,
         fileName: "credits_export",
         transformData: (credit) => {
           const creditDate =
@@ -1688,28 +1670,7 @@ const CreditPage = () => {
   const handleShortExport = async () => {
     try {
       await exportData({
-        fetchData: async (page, pageSize) => {
-          const params = {
-            page,
-            pageSize,
-            creditId: contractNumber || undefined,
-            clientFullname: clientFullName || undefined,
-            clientPhone: clientPhone || undefined,
-            investorNickname: investorName || undefined,
-            dateFrom: fromDate ? new Date(fromDate) : undefined,
-            dateTo: toDate ? new Date(toDate) : undefined,
-            creditTypeId: creditTypeId || undefined,
-            sortBy: sortConfig.key ?? undefined,
-            sortDirection: sortConfig.direction,
-            ...filters,
-          };
-
-          const result = await creditService.getCredits(params);
-          return {
-            items: Array.isArray(result.items) ? result.items : [],
-            totalCount: result.totalCount || 0,
-          };
-        },
+        fetchData: fetchExportPage,
         fileName: "credits_export_short",
         transformData: (credit) => {
           const creditDate =
@@ -1738,30 +1699,7 @@ const CreditPage = () => {
   const handleMisafirExport = async () => {
     setIsMisafirExporting(true);
     try {
-      await creditService.exportMisafir({
-        name: contractNumber || undefined,
-        clientFullname: clientFullName || undefined,
-        clientPhone: clientPhone || undefined,
-        includeAllStates: includeAllStates ? true : undefined,
-        investorNickname:
-          selectedInvestmentSource?.type === "pool"
-            ? undefined
-            : investorName || undefined,
-        investorPoolId:
-          selectedInvestmentSource?.type === "pool"
-            ? selectedInvestmentSource.id
-            : undefined,
-        dateFrom: fromDate ? new Date(fromDate) : undefined,
-        dateTo: toDate ? new Date(toDate) : undefined,
-        CreatedAt: fromCreationDate ? new Date(fromCreationDate) : undefined,
-        CreatedTo: toCreationDate ? new Date(toCreationDate) : undefined,
-        creditTypeId: creditTypeId || undefined,
-        clientAddress: clientAddress || undefined,
-        paymentMethod: paymentMethodFilter || undefined,
-        sortBy: sortConfig.key ?? undefined,
-        sortDirection: sortConfig.direction,
-        ...filters,
-      });
+      await creditService.exportMisafir(creditParams);
     } catch (error) {
       console.error("Misafir export failed:", error);
       alert("Не удалось сформировать выгрузку Misafir. Попробуйте ещё раз.");
