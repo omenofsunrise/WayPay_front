@@ -1,6 +1,7 @@
 import type { PaginatedResponse, PaginationParams } from "./common";
 
 export interface Payment {
+  isFirstPayment?: boolean;
   bankCardDetails: string;
   bankCardId: number;
   paymentFolderId?: number | null;
@@ -9,8 +10,8 @@ export interface Payment {
   creditId: number;
   paymentAmount: number;
   paymentDate: Date;
-  type: "cash" | "card" | "paymentPlace";
-  accepted: boolean;
+  type: "cash" | "card" | "paymentPlace" | null;
+  accepted: boolean | null;
   clientFullName: string;
   investorNickname: string;
   employeeFullName: string;

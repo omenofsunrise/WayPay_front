@@ -23,7 +23,7 @@ export function usePaymentEditor(
 
   const editablePayment = (row: unknown[]) => {
     const payment = payments?.[rows.indexOf(row)];
-    if (!enabled || !payment) return null;
+    if (!enabled || !payment || payment.isFirstPayment) return null;
     if (payment.accepted && !hasRole(["директор", "суперадмин"])) return null;
     return payment;
   };

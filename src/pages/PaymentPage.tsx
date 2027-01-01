@@ -38,6 +38,7 @@ import { useResponsivePageSize } from "../utils/useResponsivePageSize";
 
 // Человекочитаемое название типа платежа (наличные / карта / место оплаты)
 const formatPaymentType = (payment: Payment): string => {
+  if (payment.isFirstPayment) return "Первоначальный взнос";
   switch (payment.type) {
     case "cash":
       return "Наличными";
@@ -569,7 +570,7 @@ const PaymentPage = () => {
           "Тип платежа": formatPaymentType(payment),
           ...(showPaymentFolder ? { Папка: formatPaymentFolder(payment) } : {}),
           "Платёж принял": payment.employeeFullName || "",
-          Подтверждён: payment.accepted ? "Да" : "Нет",
+          Подтверждён: payment.isFirstPayment ? "—" : payment.accepted ? "Да" : "Нет",
         }),
       });
     } catch (error) {
@@ -582,13 +583,15 @@ const PaymentPage = () => {
 
     const formattedData = payments.map((payment) => [
       payment.creditId?.toString() || "",
-      payment.clientFullName || "",
+      payment.isFirstPayment && !showPaymentType
+        ? `${payment.clientFullName || ""} (Первоначальный взнос)`
+        : payment.clientFullName || "",
       formatMoney(payment.paymentAmount?.toString() || "0"),
       payment.paymentDate ? formatDate(payment.paymentDate) : "",
       formatPaymentType(payment),
       formatPaymentFolder(payment),
       payment.employeeFullName || "",
-      payment.accepted ? "Да" : "Нет",
+      payment.isFirstPayment ? "—" : payment.accepted ? "Да" : "Нет",
       payment.investorNickname || "",
       payment.id.toString(),
     ]);
@@ -616,7 +619,7 @@ const PaymentPage = () => {
     const rowIndex = tableData.indexOf(rowData);
     const payment = paymentsData?.items[rowIndex];
 
-    if (!payment) return;
+    if (!payment || payment.isFirstPayment) return;
 
     if (window.confirm("Вы уверены, что хотите подтвердить этот платёж?")) {
       try {
@@ -632,7 +635,7 @@ const PaymentPage = () => {
     const rowIndex = tableData.indexOf(rowData);
     const payment = paymentsData?.items[rowIndex];
 
-    if (!payment) return;
+    if (!payment || payment.isFirstPayment) return;
 
     if (window.confirm("Вы уверены, что хотите удалить этот платёж?")) {
       try {
@@ -649,16 +652,14 @@ const PaymentPage = () => {
     const id = rowData[rowData.length - 1];
     console.log(rowData);
     const payment = paymentsData?.items.find((c) => c.id === Number(id));
-    if (payment) {
-      setSelectedPaymentForPrint(payment);
-    }
+    setSelectedPaymentForPrint(payment && !payment.isFirstPayment ? payment : null);
   };
 
   const handlePrintPayment = async (rowData: any[]) => {
     const paymentId = Number(rowData[rowData.length - 1]);
     const payment = paymentsData?.items.find((p) => p.id === paymentId);
 
-    if (!payment) {
+    if (!payment || payment.isFirstPayment) {
       console.error("Платёж не найден для печати");
       return;
     }
@@ -711,7 +712,10 @@ const PaymentPage = () => {
         fontWeight: "normal",
       };
 
-      if (!payment.accepted && paymentAcceptance) {
+      if (payment.isFirstPayment) {
+        baseStyle.backgroundColor = "#EFFAF8";
+        baseStyle.color = "#006D72";
+      } else if (!payment.accepted && paymentAcceptance) {
         baseStyle.color = "#FF5A5A";
       }
 
@@ -745,6 +749,7 @@ const PaymentPage = () => {
         const payment = paymentsData?.items[rowIndex];
         return (
           payment &&
+          !payment.isFirstPayment &&
           !payment.accepted &&
           authInfo?.employee.permissions.includes("MANAGE_ACCOUNTING") &&
           paymentAcceptance
@@ -758,7 +763,7 @@ const PaymentPage = () => {
       shouldShow: (rowData: any[]) => {
         const rowIndex = tableData.indexOf(rowData);
         const payment = paymentsData?.items[rowIndex];
-        return Boolean(payment);
+        return Boolean(payment && !payment.isFirstPayment);
       },
     },
   ];
@@ -771,7 +776,7 @@ const PaymentPage = () => {
       shouldShow: (rowData: any[]) => {
         const rowIndex = tableData.indexOf(rowData);
         const payment = paymentsData?.items[rowIndex];
-        if (!payment) return false;
+        if (!payment || payment.isFirstPayment) return false;
         // Подтверждённый платёж убирает только директор или суперадмин:
         // удаление меняет поступления и кассу задним числом.
         if (payment.accepted) return hasRole("директор") || hasRole("суперадмин");

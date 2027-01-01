@@ -307,10 +307,10 @@ const PaymentIncomePage = () => {
           "Дата платежа": payment.paymentDate
             ? formatDate(payment.paymentDate)
             : "",
-          "Тип платежа": payment.type === "cash" ? "Наличными" : "Картой",
-          "Платёж принял": payment.investorNickname || "",
+          "Тип платежа": payment.isFirstPayment ? "Первоначальный взнос" : payment.type === "cash" ? "Наличными" : "Картой",
+          "Платёж принял": payment.employeeFullName || "",
           ...(paymentAcceptance
-            ? { Подтверждён: payment.accepted ? "Да" : "Нет" }
+            ? { Подтверждён: payment.isFirstPayment ? "—" : payment.accepted ? "Да" : "Нет" }
             : {}),
         }),
       });
@@ -324,14 +324,16 @@ const PaymentIncomePage = () => {
 
     return payments.map((payment) => [
       payment.creditId?.toString() || "",
-      payment.clientFullName || "",
+      payment.isFirstPayment
+        ? `${payment.clientFullName || ""} (Первоначальный взнос)`
+        : payment.clientFullName || "",
       formatMoney(payment.paymentAmount?.toString() || "0"),
       payment.paymentDate ? formatDate(payment.paymentDate) : "",
       payment.income === undefined
         ? "0"
         : formatMoney(payment.income.toString()),
       payment.employeeFullName || "",
-      payment.accepted ? "Да" : "Нет",
+      payment.isFirstPayment ? "—" : payment.accepted ? "Да" : "Нет",
     ]);
   };
 
@@ -339,7 +341,7 @@ const PaymentIncomePage = () => {
     const rowIndex = tableData.indexOf(rowData);
     const payment = paymentsData?.items[rowIndex];
 
-    if (!payment) return;
+    if (!payment || payment.isFirstPayment) return;
 
     if (window.confirm("Вы уверены, что хотите подтвердить этот платёж?")) {
       try {
@@ -355,7 +357,7 @@ const PaymentIncomePage = () => {
     const rowIndex = tableData.indexOf(rowData);
     const payment = paymentsData?.items[rowIndex];
 
-    if (!payment) return;
+    if (!payment || payment.isFirstPayment) return;
 
     if (payment.accepted) {
       alert("Нельзя удалить подтверждённый платёж");
@@ -402,6 +404,7 @@ const PaymentIncomePage = () => {
         const payment = paymentsData?.items[rowIndex];
         return (
           payment &&
+          !payment.isFirstPayment &&
           !payment.accepted &&
           authInfo?.employee.permissions.includes("MANAGE_ACCOUNTING") &&
           paymentAcceptance
@@ -415,7 +418,7 @@ const PaymentIncomePage = () => {
       shouldShow: (rowData: any[]) => {
         const rowIndex = tableData.indexOf(rowData);
         const payment = paymentsData?.items[rowIndex];
-        return payment && !payment.accepted;
+        return payment && !payment.isFirstPayment && !payment.accepted;
       },
     },
   ];
