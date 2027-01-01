@@ -1841,6 +1841,15 @@ const CreditPage = () => {
 
   const tableActions = [
     {
+      label: "Открыть договор",
+      action: (rowData: any[]) => {
+        const [, id] = rowData;
+        setViewingCreditId(Number(id));
+        setIsViewModalOpen(true);
+      },
+      color: "#007D88",
+    },
+    {
       label: "Подтвердить договор",
       action: handleAccept,
       color: "#007D88",
