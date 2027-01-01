@@ -654,7 +654,7 @@ const EmployeePage = ({ onViewEmployee }: EmployeePageProps) => {
           loadEmployees();
           addToast(
             "error",
-            "Нельзя удалить сотрудника с договорами. Вы можете заблокировать его доступ."
+            "Не удалось скрыть сотрудника. Проверьте права доступа."
           );
         }
       }
