@@ -3,7 +3,7 @@ import { useState, useCallback, useEffect } from "react";
 import ExportButton from "../../components/ui/Buttons/ExportButton";
 import CustomInput from "../../components/ui/fields/CustomInput";
 import Pagination from "../../components/ui/fields/CustomPagination";
-import CustomTable from "../../components/ui/tables/CustomTable";
+import CustomTable, { type RowStyle } from "../../components/ui/tables/CustomTable";
 import FilterField from "../../components/ui/Layouts/FilterField";
 import PageLayout from "../../components/ui/Layouts/PageLayout";
 import PaginationLayout from "../../components/ui/Layouts/PaginationLayout";
@@ -324,11 +324,10 @@ const PaymentIncomePage = () => {
 
     return payments.map((payment) => [
       payment.creditId?.toString() || "",
-      payment.isFirstPayment
-        ? `${payment.clientFullName || ""} (Первоначальный взнос)`
-        : payment.clientFullName || "",
+      payment.clientFullName || "",
       formatMoney(payment.paymentAmount?.toString() || "0"),
       payment.paymentDate ? formatDate(payment.paymentDate) : "",
+      payment.isFirstPayment ? "Первоначальный взнос" : "Обычный платёж",
       payment.income === undefined
         ? "0"
         : formatMoney(payment.income.toString()),
@@ -376,6 +375,14 @@ const PaymentIncomePage = () => {
   };
 
   const tableData = formatPaymentsData(paymentsData?.items);
+  const rowStyles: Record<number, RowStyle> = {};
+  paymentsData?.items.forEach((payment, index) => {
+    if (payment.isFirstPayment) {
+      rowStyles[index] = { backgroundColor: "#EFFAF8", color: "#006D72" };
+    }
+  });
+  const showReceiptKind = authInfo?.employee.includeFirstPaymentInProfit ||
+    paymentsData?.items.some((payment) => payment.isFirstPayment);
 
   const expectedIncomeByPart = {
     total: paymentsData?.expectedIncome,
@@ -543,6 +550,7 @@ const PaymentIncomePage = () => {
               { name: "ФИО", isSortable: true, align: "left" },
               { name: "Платёж", isSortable: true, align: "right" },
               { name: "Дата платежа", isSortable: true, align: "right" },
+              { name: "Вид поступления", align: "left", isHidden: !showReceiptKind },
               { name: "Доход с платежа, руб", align: "right" },
               { name: "Платёж принял", align: "left" },
               {
@@ -552,6 +560,7 @@ const PaymentIncomePage = () => {
               },
             ]}
             data={tableData}
+            rowStyles={rowStyles}
             onSort={handleSort}
             sortConfig={sortConfig}
             contextMenuActions={tableActions}
