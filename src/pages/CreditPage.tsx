@@ -1547,13 +1547,25 @@ const CreditPage = () => {
 
   const handleDeleteCredit = async (rowData: any[]) => {
     const [_, id] = rowData;
-    if (window.confirm("Вы уверены, что хотите удалить этот договор?")) {
+    if (window.confirm("Договор будет перемещён в архив. Платежи и график сохранятся. Продолжить?")) {
       try {
         await creditService.deleteCredit(Number(id));
         loadCredits();
       } catch (err) {
         console.error("Ошибка при удалении договора:", err);
       }
+    }
+  };
+
+  const handleRestoreArchivedCredit = async (rowData: any[]) => {
+    const [_, id] = rowData;
+    if (!window.confirm("Вернуть договор из архива в актуальные?")) return;
+
+    try {
+      await creditService.restoreArchivedCredit(Number(id));
+      await loadCredits();
+    } catch (err) {
+      console.error("Ошибка при восстановлении договора:", err);
     }
   };
 
@@ -2018,6 +2030,17 @@ const CreditPage = () => {
       color: "#EF4444",
       dividerBefore: true,
       shouldShow: (rowData: any[]) =>
+        hasPermission("DELETE_CREDITS") &&
+        denyPermission("MANAGE_ACCOUNTING", true) &&
+        activeTab !== "archive",
+    },
+    {
+      label: "Восстановить из архива",
+      action: handleRestoreArchivedCredit,
+      color: "#10B981",
+      dividerBefore: true,
+      shouldShow: () =>
+        activeTab === "archive" &&
         hasPermission("DELETE_CREDITS") &&
         denyPermission("MANAGE_ACCOUNTING", true),
     },

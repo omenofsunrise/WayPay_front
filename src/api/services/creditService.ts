@@ -125,6 +125,10 @@ class CreditService {
     await apiClient.delete(`/Credit/${id}`);
   }
 
+  async restoreArchivedCredit(id: number): Promise<void> {
+    await apiClient.patch(`/Credit/${id}/restore`);
+  }
+
   async getSpaData(id: number): Promise<CreditDocs> {
     const response = await apiClient.get<CreditDocs>(`/Credit/spa/${id}`);
     return response.data;
