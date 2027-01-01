@@ -209,8 +209,6 @@ const CompanyPage = () => {
   const creditAcceptance = authInfo?.employee.creditAcceptance ?? true;
   const paymentAcceptance = authInfo?.employee.paymentAcceptance ?? true;
   const incrementCredits = authInfo?.employee.incrementCreditName ?? false;
-  const includeFirstPaymentInProfit =
-    authInfo?.employee.includeFirstPaymentInProfit ?? false;
   const investorCashAccountingEnabled =
     authInfo?.employee.investorCashAccountingEnabled ?? true;
   const [isSavingSetting, setIsSavingSetting] = useState(false);
@@ -452,31 +450,6 @@ const CompanyPage = () => {
       } catch (error) {
         console.error("Не удалось изменить настройку:", error);
         addToast("error", "Не удалось изменить настройку");
-      } finally {
-        setIsSavingSetting(false);
-      }
-    },
-    [addToast, refresh]
-  );
-
-  const handleFirstPaymentProfitChange = useCallback(
-    async (checked: boolean) => {
-      setIsSavingSetting(true);
-      try {
-        await companyService.updateSettings(
-          "include_first_payment_in_profit",
-          checked ? "on" : "off"
-        );
-        await refresh();
-        addToast(
-          "success",
-          checked
-            ? "Первый взнос учитывается как прибыль"
-            : "Первый взнос не учитывается как прибыль"
-        );
-      } catch (error) {
-        console.error("Не удалось изменить учёт первого взноса:", error);
-        addToast("error", "Не удалось изменить учёт первого взноса");
       } finally {
         setIsSavingSetting(false);
       }
@@ -832,33 +805,6 @@ const CompanyPage = () => {
                 </SettingStatus>
               </SettingControl>
             </SettingsSection>
-
-            {canEditCompanySettings && (
-              <SettingsSection>
-                <SettingContent>
-                  <SettingIcon>
-                    <PaymentApprovalIcon />
-                  </SettingIcon>
-                  <SettingText>
-                    <SettingName>Первый взнос как прибыль</SettingName>
-                  </SettingText>
-                </SettingContent>
-                <SettingControl>
-                  <ToggleSwitch
-                    checked={includeFirstPaymentInProfit}
-                    onChange={handleFirstPaymentProfitChange}
-                    disabled={isSavingSetting}
-                  />
-                  <SettingStatus $enabled={includeFirstPaymentInProfit}>
-                    {isSavingSetting
-                      ? "Сохранение..."
-                      : includeFirstPaymentInProfit
-                      ? "Включено"
-                      : "Выключено"}
-                  </SettingStatus>
-                </SettingControl>
-              </SettingsSection>
-            )}
 
             {canEditCompanySettings && (
               <SettingsSection>

@@ -29,7 +29,6 @@ class CompanyService {
       | "increment_credit_name"
       | "action_log"
       | "investor_cash_accounting"
-      | "include_first_payment_in_profit"
       | "show_credit_name"
       | "show_credit_type"
       | "client_database_mode",

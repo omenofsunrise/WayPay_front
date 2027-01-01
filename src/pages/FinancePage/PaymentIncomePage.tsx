@@ -381,8 +381,7 @@ const PaymentIncomePage = () => {
       rowStyles[index] = { backgroundColor: "#EFFAF8", color: "#006D72" };
     }
   });
-  const showReceiptKind = authInfo?.employee.includeFirstPaymentInProfit ||
-    paymentsData?.items.some((payment) => payment.isFirstPayment);
+  const showReceiptKind = paymentsData?.items.some((payment) => payment.isFirstPayment);
 
   const expectedIncomeByPart = {
     total: paymentsData?.expectedIncome,
