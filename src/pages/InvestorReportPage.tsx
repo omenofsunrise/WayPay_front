@@ -87,6 +87,8 @@ const InvestorReportPage = () => {
   const includeFirstPaymentInProfit = authInfo?.employee?.includeFirstPaymentInProfit;
   const [investors, setInvestors] = useState<Investor[]>([]);
   const [selectedInvestorId, setSelectedInvestorId] = useState<string>("");
+  const [reportFrom, setReportFrom] = useState("");
+  const [reportTo, setReportTo] = useState("");
   const [report, setReport] = useState<InvestorReport | null>(null);
   const showInvestorFinances = denyPermission(
     "FORBID_INVESTOR_FINANCES",
@@ -190,7 +192,10 @@ const InvestorReportPage = () => {
       setIsLoading(true);
       try {
         await getInvestorById(Number(selectedInvestorId));
-        const reportData = await getInvestorReport(Number(selectedInvestorId));
+        const reportData = await getInvestorReport(Number(selectedInvestorId), {
+          from: reportFrom || undefined,
+          to: reportTo || undefined,
+        });
         setReport(reportData);
         fetchPayouts(Number(selectedInvestorId));
         getCreditsByInvestorId(
@@ -220,6 +225,8 @@ const InvestorReportPage = () => {
     isDeletedView,
     fetchDeletedInfo,
     showInvestorFinances,
+    reportFrom,
+    reportTo,
   ]);
 
   useEffect(() => {
@@ -1250,6 +1257,35 @@ const InvestorReportPage = () => {
         </InvestorInfoContainer>
 
         {!isDeletedView && (
+          <ReportPeriod>
+            <ReportPeriodLabel>Период статистики</ReportPeriodLabel>
+            <ReportPeriodInput
+              type="date"
+              aria-label="Начало периода"
+              value={reportFrom}
+              onChange={(event) => setReportFrom(event.target.value)}
+            />
+            <ReportPeriodSeparator>—</ReportPeriodSeparator>
+            <ReportPeriodInput
+              type="date"
+              aria-label="Конец периода"
+              value={reportTo}
+              onChange={(event) => setReportTo(event.target.value)}
+            />
+            {(reportFrom || reportTo) && (
+              <GrayButton
+                onClick={() => {
+                  setReportFrom("");
+                  setReportTo("");
+                }}
+              >
+                Сбросить
+              </GrayButton>
+            )}
+          </ReportPeriod>
+        )}
+
+        {!isDeletedView && (
           <TabsContainer>
             <Tabs<"general" | "expected" | "current">
               tabs={[
@@ -1673,6 +1709,38 @@ const SelectWithViewWrapper = styled.div`
 
 const SelectWrapper = styled.div`
   flex-grow: 1;
+`;
+
+const ReportPeriod = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: -16px 0 24px;
+  padding: 12px 16px;
+  border: 1px solid #e5ebef;
+  border-radius: 10px;
+  background: #fbfcfd;
+`;
+
+const ReportPeriodLabel = styled.span`
+  color: #4b5563;
+  font-size: 14px;
+  font-weight: 600;
+`;
+
+const ReportPeriodInput = styled.input`
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid #d8e0e7;
+  border-radius: 7px;
+  color: #172033;
+  background: #fff;
+  font: inherit;
+`;
+
+const ReportPeriodSeparator = styled.span`
+  color: #8391a7;
 `;
 
 const ReportDataContainer = styled.div`

@@ -200,7 +200,7 @@ const ActionLogPage = () => {
         const row = [
           moment(record.createdAt),
           record.employeeName,
-          `${record.actionName} ${record.entityNameAccusative}`,
+          `${record.actionName} ${record.entityNameAccusative}${record.isRepeated ? " (повторно)" : ""}`,
           object || "—",
         ];
 

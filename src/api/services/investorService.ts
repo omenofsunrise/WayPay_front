@@ -76,8 +76,16 @@ class ProductService {
     return response.data;
   }
 
-  async getInvestorReport(id: number): Promise<InvestorReport> {
-    const response = await apiClient.get(`/Investor/report/${id}`);
+  async getInvestorReport(
+    id: number,
+    range?: { from?: string; to?: string }
+  ): Promise<InvestorReport> {
+    const response = await apiClient.get(`/Investor/report/${id}`, {
+      params: {
+        from: range?.from || undefined,
+        to: range?.to || undefined,
+      },
+    });
     return response.data;
   }
 

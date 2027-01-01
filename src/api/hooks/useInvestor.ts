@@ -145,11 +145,14 @@ const useInvestor = () => {
     }
   };
 
-  const getInvestorReport = useCallback(async (id: number): Promise<InvestorReport> => {
+  const getInvestorReport = useCallback(async (
+    id: number,
+    range?: { from?: string; to?: string }
+  ): Promise<InvestorReport> => {
     setIsLoading(true);
     setError(null);
     try {
-      const result = await investorService.getInvestorReport(id);
+      const result = await investorService.getInvestorReport(id, range);
       setReportData(result);
       return result;
     } catch (err) {

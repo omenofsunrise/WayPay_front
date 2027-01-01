@@ -68,6 +68,21 @@ class CompanyService {
     return response.data;
   }
 
+  async exportCompanyData(from?: string, to?: string): Promise<void> {
+    const response = await apiClient.get<Blob>("/Company/export", {
+      params: { from: from || undefined, to: to || undefined },
+      responseType: "blob",
+    });
+    const url = window.URL.createObjectURL(response.data);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `company_data_${new Date().toISOString().slice(0, 10)}.xlsx`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
+  }
+
   async getAccountDetails(): Promise<CompaneAccountDetails> {
     const response = await apiClient.get<CompaneAccountDetails>(
       `/Company/account-details`

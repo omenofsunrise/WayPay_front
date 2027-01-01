@@ -235,6 +235,9 @@ const CompanyPage = () => {
   );
   const [isSavingCurrentNameNumber, setIsSavingCurrentNameNumber] =
     useState(false);
+  const [exportFrom, setExportFrom] = useState("");
+  const [exportTo, setExportTo] = useState("");
+  const [isExporting, setIsExporting] = useState(false);
 
   const addToast = useCallback(
     (type: "success" | "error" | "warning", msg: string) => {
@@ -247,6 +250,23 @@ const CompanyPage = () => {
     },
     []
   );
+
+  const handleCompanyExport = useCallback(async () => {
+    if (exportFrom && exportTo && exportFrom > exportTo) {
+      addToast("error", "Дата начала не может быть позже даты окончания");
+      return;
+    }
+
+    setIsExporting(true);
+    try {
+      await companyService.exportCompanyData(exportFrom, exportTo);
+      addToast("success", "Выгрузка компании скачана");
+    } catch {
+      addToast("error", "Не удалось выгрузить данные компании");
+    } finally {
+      setIsExporting(false);
+    }
+  }, [addToast, exportFrom, exportTo]);
 
   // Значение приходит в данных авторизации: подтягиваем, когда оно пришло или
   // изменилось на сервере, чтобы в поле не висело старое.
@@ -1035,6 +1055,35 @@ const CompanyPage = () => {
           </SettingsList>
         </AdditionalSettings>
 
+        {canEditCompanySettings && (
+          <ExportSection>
+            <ExportSectionText>
+              <SettingsTitle>Выгрузка данных компании</SettingsTitle>
+              <ExportHint>
+                Один Excel-файл со сотрудниками, клиентами, договорами,
+                платежами, инвесторами и графиками. Пустые даты выгружают всё.
+              </ExportHint>
+            </ExportSectionText>
+            <ExportControls>
+              <ExportDateInput
+                type="date"
+                aria-label="Дата начала выгрузки"
+                value={exportFrom}
+                onChange={(event) => setExportFrom(event.target.value)}
+              />
+              <ExportDateInput
+                type="date"
+                aria-label="Дата окончания выгрузки"
+                value={exportTo}
+                onChange={(event) => setExportTo(event.target.value)}
+              />
+              <DarkCyanButton onClick={handleCompanyExport} disabled={isExporting}>
+                {isExporting ? "Формирование..." : "Скачать Excel"}
+              </DarkCyanButton>
+            </ExportControls>
+          </ExportSection>
+        )}
+
         <CardFooter>
           <ButtonsContainer>
             <GrayButton width="120px" onClick={handleReset}>
@@ -1124,6 +1173,53 @@ const AdditionalSettings = styled.section`
   margin-top: 28px;
   padding-top: 14px;
   border-top: 1px solid #edf1f4;
+`;
+
+const ExportSection = styled.section`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin-top: 18px;
+  padding: 18px 20px;
+  border: 1px solid #edf1f4;
+  border-radius: 12px;
+  background: #fbfcfd;
+
+  @media (max-width: 850px) {
+    align-items: stretch;
+    flex-direction: column;
+  }
+`;
+
+const ExportSectionText = styled.div`
+  min-width: 0;
+`;
+
+const ExportHint = styled.p`
+  margin: 0;
+  color: #8391a7;
+  font-size: 13px;
+  line-height: 1.45;
+`;
+
+const ExportControls = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+`;
+
+const ExportDateInput = styled.input`
+  min-width: 138px;
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid #d8e0e7;
+  border-radius: 8px;
+  color: #172033;
+  background: #fff;
+  font: inherit;
 `;
 
 const SettingsTitle = styled.h3`

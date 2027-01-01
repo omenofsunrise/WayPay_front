@@ -15,6 +15,7 @@ export interface ActionLogRecord {
   entityId?: string | null;
   title?: string | null;
   hasDetails: boolean;
+  isRepeated: boolean;
 }
 
 // Поле объекта в понятном виде: название по-русски и значения строками.
