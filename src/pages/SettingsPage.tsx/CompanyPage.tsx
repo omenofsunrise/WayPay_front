@@ -748,11 +748,6 @@ const CompanyPage = () => {
                 </SettingIcon>
                 <SettingText>
                   <SettingName>База клиентов</SettingName>
-                  <SettingHint>
-                    {canChangeClientDatabase
-                      ? "Все компании используют общую базу по умолчанию. Личную базу включает только суперадмин."
-                      : "Все компании используют общую базу по умолчанию. Для переключения обратитесь к суперадмину WayPay."}
-                  </SettingHint>
                 </SettingText>
               </SettingContent>
               {canChangeClientDatabase ? (
@@ -1160,6 +1155,7 @@ const SettingIcon = styled.div`
 
 const SettingText = styled.div`
   min-width: 0;
+  text-align: left;
 `;
 
 const SettingName = styled.div`
