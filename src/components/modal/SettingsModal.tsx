@@ -27,6 +27,7 @@ export const SHOW_CONTRACT_CREATION_NOTIFICATION_KEY =
   "showContractCreationNotification";
 export const DISABLE_WHATSAPP_NOTIFICATIONS_KEY =
   "disableWhatsAppNotifications";
+export const AUTO_START_PAYMENT_DATE_KEY = "autoStartPaymentDate";
 
 export const getHideCurrencySetting = (): boolean => {
   if (typeof window === "undefined") return false;
@@ -174,6 +175,21 @@ export const setDisableWhatsAppNotificationsSetting = (
   }
 };
 
+export const getAutoStartPaymentDateSetting = (): boolean => {
+  if (typeof window === "undefined") return true;
+
+  const stored = localStorage.getItem(AUTO_START_PAYMENT_DATE_KEY);
+  if (stored === null) return true;
+
+  return stored === "true";
+};
+
+export const setAutoStartPaymentDateSetting = (value: boolean): void => {
+  if (typeof window !== "undefined") {
+    localStorage.setItem(AUTO_START_PAYMENT_DATE_KEY, value.toString());
+  }
+};
+
 type SettingsTab = "interface" | "notifications";
 
 const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
@@ -188,6 +204,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
   ] = useState(true);
   const [disableWhatsAppNotifications, setDisableWhatsAppNotifications] =
     useState(false);
+  const [autoStartPaymentDate, setAutoStartPaymentDate] = useState(true);
   const [creditsDisplayMode, setCreditsDisplayMode] =
     useState<CreditsDisplayMode>("pagination");
   const [paymentsDisplayMode, setPaymentsDisplayMode] =
@@ -209,6 +226,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
       getShowContractCreationNotificationSetting()
     );
     setDisableWhatsAppNotifications(getDisableWhatsAppNotificationsSetting());
+    setAutoStartPaymentDate(getAutoStartPaymentDateSetting());
     setCreditsDisplayMode(getUiSettings().creditsDisplayMode);
     setPaymentsDisplayMode(getUiSettings().paymentsDisplayMode);
     setPaymentColorRules(
@@ -236,6 +254,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
       showContractCreationNotification
     );
     setDisableWhatsAppNotificationsSetting(disableWhatsAppNotifications);
+    setAutoStartPaymentDateSetting(autoStartPaymentDate);
     setUiSettings({
       creditsDisplayMode,
       paymentsDisplayMode,
@@ -286,6 +305,11 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
             label="Переключать аккаунт по PIN-коду"
             checked={pinAccountSwitch}
             onChange={(e) => setPinAccountSwitch(e)}
+          />
+          <Checkbox
+            label="Автоматически устанавливать начало выплат через месяц после даты договора"
+            checked={autoStartPaymentDate}
+            onChange={(e) => setAutoStartPaymentDate(e)}
           />
 
           <SectionGroup>

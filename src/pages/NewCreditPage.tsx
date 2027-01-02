@@ -51,6 +51,7 @@ import CalendarMonthOutlinedIcon from "@mui/icons-material/CalendarMonthOutlined
 import TrendingUpOutlinedIcon from "@mui/icons-material/TrendingUpOutlined";
 import WarningAmberOutlinedIcon from "@mui/icons-material/WarningAmberOutlined";
 import RestartAltOutlinedIcon from "@mui/icons-material/RestartAltOutlined";
+import { getAutoStartPaymentDateSetting } from "../components/modal/SettingsModal";
 
 const MARKUP_TYPE_STORAGE_KEY = "credit_product_markup_type";
 const NEXT_MONTH_START_STORAGE_KEY = "credit_next_month_start";
@@ -311,7 +312,9 @@ const NewCreditPage = () => {
   const [debtComment, setDebtComment] = useState<string>("");
   const [paymentDue, setPaymentDue] = useState<string>("1");
   const [startPaymentDate, setStartPaymentDate] = useState<string | null>(() =>
-    addOneCalendarMonth(formatLocalDateOnly(new Date()))
+    getAutoStartPaymentDateSetting()
+      ? addOneCalendarMonth(formatLocalDateOnly(new Date()))
+      : null
   );
   const {
     getPreview,
@@ -417,7 +420,10 @@ const NewCreditPage = () => {
         // даты договора, при этом пользователь по-прежнему может выбрать дату
         // вручную.
         setStartPaymentDate(
-          draft.startPaymentDate ?? addOneCalendarMonth(draftContractDate)
+          draft.startPaymentDate ??
+            (getAutoStartPaymentDateSetting()
+              ? addOneCalendarMonth(draftContractDate)
+              : null)
         );
         setDebtComment(draft.debtComment ?? "");
         setPaymentDue(draft.paymentDue ?? "1");
@@ -701,7 +707,9 @@ const NewCreditPage = () => {
 
       const today = formatLocalDateOnly(new Date());
       setContractDate(today);
-      setStartPaymentDate(addOneCalendarMonth(today));
+      setStartPaymentDate(
+        getAutoStartPaymentDateSetting() ? addOneCalendarMonth(today) : null
+      );
 
       if (
         creditApplicationData.productName &&
@@ -830,7 +838,7 @@ const NewCreditPage = () => {
   const handleContractDateChange = useCallback(
     (date: string | null) => {
       setContractDate(date);
-      if (!isEditMode) {
+      if (!isEditMode && getAutoStartPaymentDateSetting()) {
         setStartPaymentDate(addOneCalendarMonth(date));
       }
     },
@@ -874,7 +882,9 @@ const NewCreditPage = () => {
     setSelectedObjectType(null);
     setSelectedTabType(null);
     setPaymentSchedule([]);
-    setStartPaymentDate(addOneCalendarMonth(today));
+    setStartPaymentDate(
+      getAutoStartPaymentDateSetting() ? addOneCalendarMonth(today) : null
+    );
   }, []);
 
   const handleObjectTypeSelect = useCallback(
