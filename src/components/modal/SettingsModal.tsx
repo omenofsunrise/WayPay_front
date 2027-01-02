@@ -307,9 +307,9 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
             onChange={(e) => setPinAccountSwitch(e)}
           />
           <Checkbox
-            label="Автоматически устанавливать начало выплат через месяц после даты договора"
-            checked={autoStartPaymentDate}
-            onChange={(e) => setAutoStartPaymentDate(e)}
+            label="Отключить автоматическую установку начала выплат"
+            checked={!autoStartPaymentDate}
+            onChange={(e) => setAutoStartPaymentDate(!e)}
           />
 
           <SectionGroup>
