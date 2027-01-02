@@ -394,8 +394,10 @@ const NewCreditPage = () => {
     if (draftRaw) {
       try {
         const draft = JSON.parse(draftRaw);
+        const draftContractDate =
+          draft.contractDate ?? formatLocalDateOnly(new Date());
         setContractDate(
-          draft.contractDate ?? new Date().toISOString().split("T")[0]
+          draftContractDate
         );
         setClient(draft.client ?? null);
         setGuarantors(guarantorsFromDraft(draft));
@@ -410,7 +412,13 @@ const NewCreditPage = () => {
         setInitialPaymentAmount(draft.initialPaymentAmount ?? "");
         setMonths(draft.months ?? "");
         setCreditName(draft.creditName ?? "");
-        setStartPaymentDate(draft.startPaymentDate ?? null);
+        // Старые черновики могли сохранить пустое начало выплат. Не оставляем
+        // его пустым: первый платёж начинается через календарный месяц после
+        // даты договора, при этом пользователь по-прежнему может выбрать дату
+        // вручную.
+        setStartPaymentDate(
+          draft.startPaymentDate ?? addOneCalendarMonth(draftContractDate)
+        );
         setDebtComment(draft.debtComment ?? "");
         setPaymentDue(draft.paymentDue ?? "1");
         setNextMonthStart(draft.nextMonthStart ?? false);
